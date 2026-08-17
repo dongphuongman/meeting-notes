@@ -5,8 +5,13 @@ trong đây. Yêu cầu nào không có test case, và test case nào không có
 đều là lỗ hổng cần báo.
 
 - **Phiên bản:** 2.0
-- **Kiến trúc:** Local + Soniox (xem `docs/ARCHITECTURE.md`)
+- **Kiến trúc:** Local-first, ASR cắm được — Soniox (đám mây) hoặc Whisper /
+  OpenAI-compatible (local). Xem `docs/ARCHITECTURE.md`.
 - **Nền tảng:** Windows, macOS, Linux
+
+> **Ghi chú cập nhật:** phần đặc tả dưới đây là bản chốt v2 ban đầu. Các bổ sung
+> sau khi chốt (provider ASR local Whisper, cứng hoá bảo mật, icon) được gom ở
+> **mục 1.5** để giữ dấu vết "đã chốt gì / thêm gì sau".
 
 ---
 
@@ -47,8 +52,11 @@ trong đây. Yêu cầu nào không có test case, và test case nào không có
 
 ## 1.2 Ngoài phạm vi (nêu rõ để bảo vệ về sau)
 
-- **ASR offline.** Interface `ASRProvider` đã chừa chỗ, nhưng v2 không có
-  provider offline. README **không được** nói "no cloud upload".
+- ~~**ASR offline.** Interface `ASRProvider` đã chừa chỗ, nhưng v2 không có
+  provider offline.~~ → **ĐÃ LÀM sau v2** (xem 1.5): provider `WhisperASR` gọi
+  server OpenAI-compatible local. README được nói "offline" **chỉ khi** dùng
+  Whisper local (+ LLM local) — vẫn **không được** nói "no cloud upload" cho cấu
+  hình mặc định Soniox.
 - **Thu âm hệ thống trên macOS không cần cài thêm.** Cần BlackHole hoặc
   tương đương. Test chỉ xác nhận app báo đúng, không tự làm được.
 - Đồng bộ nhiều máy, tài khoản người dùng, chia sẻ cuộc họp.
@@ -269,6 +277,39 @@ quyết bỏ chữ nào.
 
 ---
 
+## 1.5 Bổ sung sau khi chốt v2
+
+Ghi lại các thay đổi làm **sau** bản đặc tả gốc, để không lẫn "đã chốt" với
+"thêm sau". Mọi hạng mục dưới đây đều có test đi kèm.
+
+### A. Provider ASR local Whisper (mở rộng FR-05)
+- `WhisperASR` (`asr/whisper.ts`) thoả đúng interface `ASRProvider` — **batch**:
+  buffer PCM theo cửa sổ (mặc định 5 s) → gói WAV → POST `HttpTranscriber` lên
+  endpoint OpenAI-compatible `/v1/audio/transcriptions` → phát `Segment`. Không
+  token tạm (không FR-06), không diarization (mọi segment người nói `"1"`).
+- **Chọn provider**: `Settings.getASR/setASR` lưu `{provider, endpoint, model}`
+  (mặc định `soniox`, tương thích ngược). `index.ts` `makeAsr()` là nơi duy nhất
+  biết tên provider. `createAsr` async.
+- **Key theo provider**: Soniox bắt buộc key; Whisper/OpenAI-compatible key tuỳ
+  chọn (local không cần, đám mây cần). `StartConditions.requiresKey` tách gate
+  "thiếu key" khỏi tên provider; key ASR đám mây ở kho khoá riêng `secrets-asr.json`.
+- Bất biến BB-1/BB-4/BB-5 vẫn áp cho Whisper. Lỗi transcribe → `onError`, không
+  dừng ghi (QĐ-01).
+- Lưu ý: DashScope (Qwen ASR đám mây) dùng `/compatible-mode/v1/chat/completions`
+  (audio trong message chat), **không** phải `/v1/audio/transcriptions` → muốn
+  dùng Qwen3-ASR phải tự host server chuẩn OpenAI. Xem `docs/HUONG-DAN-CAI-DAT.md` §4.
+
+### B. Cứng hoá bảo mật (từ đợt review hiệu năng + bảo mật)
+- **S1 (Critical) path traversal**: `meetingId`/`speakerId` do renderer gửi lên
+  được kiểm `isSafeId` (`validation.ts`) trước khi ghép đường dẫn; chốt tại
+  `store.meetingDir()` + kiểm chứa trong `meetings/`.
+- Chặn `will-navigate` rời bundle; kiểm scheme `http(s)` cho endpoint LLM/ASR.
+- Backpressure cho buffer Whisper (chặn phình bộ nhớ khi endpoint chậm/treo).
+
+### C. Icon & hạ tầng
+- Icon app microphone (`build-resources/icon.png`, `npm run icon:build`), gán
+  dock/window ở dev; bản đóng gói dùng icon do electron-builder nhúng.
+
 # PHẦN 2 — THIẾT KẾ
 
 ## 2.1 Phân rã module và ranh giới test
@@ -277,8 +318,10 @@ quyết bỏ chữ nào.
 |---|---|---|
 | `asr/types.ts` | Hợp đồng chung | Chỉ compile |
 | `asr/soniox.ts` | Protocol Soniox, gom token, reconnect | Unit + tích hợp với fake server |
-| `store.ts` | JSONL, WAV, ghi nguyên tử | Unit (tạo thư mục tạm) |
-| `secrets.ts` | safeStorage | Unit (mock safeStorage) |
+| `asr/whisper.ts` | Provider Whisper batch + `HttpTranscriber` (bổ sung 1.5A) | Unit (transcriber tiêm) |
+| `settings.ts` | Cấu hình không bí mật: LLM + ASR (provider/endpoint/model) | Unit (thư mục tạm) |
+| `store.ts` | JSONL, WAV, ghi nguyên tử, `isSafeId` chốt đường dẫn | Unit (tạo thư mục tạm) |
+| `secrets.ts` | safeStorage (3 kho khoá) | Unit (mock safeStorage) |
 | `session.ts` | Điều phối audio → ASR + WAV → store | Tích hợp |
 | `ipc.ts` | Ranh giới main ↔ renderer | Tích hợp |
 | `audio/capture.ts` | Worklet, quyền, trộn nguồn | E2E + tay (cần thiết bị thật) |
@@ -321,6 +364,10 @@ Bất biến phải giữ:
 - **BB-5:** `baseMs` cộng dồn qua mỗi lần xoay kết nối, để timestamp segment
   liên tục thay vì nhảy về 0.
 
+Áp cho **cả hai** provider. Whisper là batch nên không đi qua `connecting`/
+`reconnecting`: `start()` → `listening`, `stop()` flush cửa sổ cuối → `finished`;
+không có token tạm (FR-06 không áp). BB-1/BB-4/BB-5 vẫn giữ (xem 1.5A).
+
 ## 2.4 Bảng quyết định — bắt đầu ghi âm
 
 | Điều kiện | R1 | R2 | R3 | R4 | R5 |
@@ -337,6 +384,10 @@ Bất biến phải giữ:
 | Từ chối, giữ nguyên phiên cũ | | | | | X |
 
 R4 là quyết định nghiệp vụ quan trọng: **mất mạng không chặn ghi âm.**
+
+> Bảng trên cho provider Soniox. Với **Whisper local**, không cần key nên R2
+> (chặn vì thiếu key) không áp: `requiresKey=false`, chỉ còn kiểm quyền mic và
+> phiên đang chạy (xem 1.5A).
 
 ## 2.5 Phân loại lỗi và thông báo
 
@@ -664,6 +715,9 @@ giữa lúc ghi 20 lần không lần nào hỏng dữ liệu.
 
 *Ra khỏi phase khi:* mọi TC-SEG và TC-RC xanh; một phiên thật 10 phút cho ra
 transcript có nhãn người nói đúng.
+
+> **Bổ sung sau v2:** provider thứ hai `asr/whisper.ts` (batch, OpenAI-compatible)
+> được thêm sau khi hoàn tất lộ trình — chi tiết ở mục 1.5A, không đổi Phase 2.
 
 ### Phase 3 — Điều phối phiên (2 ngày)
 

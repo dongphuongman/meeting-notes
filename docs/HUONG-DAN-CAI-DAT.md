@@ -1,7 +1,8 @@
 # Hướng dẫn cài đặt & chạy — AI Meeting Notes
 
-Ứng dụng Electron ghi âm cuộc họp → chuyển văn bản realtime qua **Soniox** →
-tóm tắt bằng **LLM (Qwen/Kimi)**. Chạy trên Windows, macOS, Linux.
+Ứng dụng Electron ghi âm cuộc họp → chuyển văn bản (**Soniox** đám mây hoặc
+**Whisper / OpenAI-compatible** local) → tóm tắt bằng **LLM** (Qwen/Kimi hoặc bất
+kỳ endpoint OpenAI-compatible nào). Chạy trên Windows, macOS, Linux.
 
 > **Dữ liệu đi đâu:** với cấu hình mặc định, audio được gửi lên Soniox để nhận
 > dạng; transcript được gửi lên Qwen/Kimi để tóm tắt — bằng **API key của bạn**.
@@ -19,8 +20,8 @@ tóm tắt bằng **LLM (Qwen/Kimi)**. Chạy trên Windows, macOS, Linux.
 | Node.js | **22 trở lên** (Electron 43 dùng Node 22). Kiểm tra: `node -v` |
 | npm | Đi kèm Node |
 | Git | Để tải mã |
-| Soniox API key | **Bắt buộc** — nhận dạng giọng nói. Lấy ở https://console.soniox.com |
-| Qwen hoặc Kimi API key | **Tuỳ chọn** — chỉ để tóm tắt |
+| Chuyển văn bản (ASR) | **Một trong hai**: Soniox API key (https://console.soniox.com) **hoặc** một server Whisper local chuẩn OpenAI `/v1/audio/transcriptions` |
+| Qwen / Kimi API key (hoặc LLM local) | **Tuỳ chọn** — chỉ để tóm tắt |
 
 Không cần ffmpeg, không cần Python.
 
@@ -69,7 +70,8 @@ Không nhập key qua file — nhập **trong app** để key được cất và
 
 1. Mở app (`npm run dev` hoặc bản đã cài).
 2. Vào **Cài đặt**.
-3. Dán **Soniox API key** → **Lưu key**.
+3. Chọn **bộ chuyển văn bản (ASR)** rồi nhập key nếu cần (Soniox bắt buộc key;
+   Whisper local không cần) — xem mục dưới.
 4. (Tuỳ chọn) dán **API key LLM tóm tắt** → **Lưu key**.
 
 Key được lưu qua kho khoá của hệ điều hành (**Keychain** trên macOS, **DPAPI**
@@ -129,7 +131,8 @@ Ví dụ: `SUMMARY_ENDPOINT=... SUMMARY_MODEL=qwen-plus npm run dev`
    **Tạo tóm tắt** (hỏi xác nhận nếu tốn > 3 lượt gọi API), **Sao chép Markdown**.
    - Bản tóm tắt được sinh **theo ngôn ngữ giao diện đang chọn** (Việt/Anh) —
      đổi ngôn ngữ ở thanh bên rồi Tạo tóm tắt sẽ ra đúng ngôn ngữ đó.
-   - Transcript giữ nguyên ngôn ngữ gốc của cuộc họp (Soniox tự nhận diện).
+   - Transcript giữ nguyên ngôn ngữ gốc của cuộc họp (ASR tự nhận diện). Whisper
+     là batch nên không có text tạm và không tách người nói (mọi segment "Người nói 1").
 4. Nếu app thoát đột ngột lúc đang ghi, lần mở sau sẽ **hỏi khôi phục**.
 
 ---
@@ -147,9 +150,9 @@ trong `release/`:
 - Linux: `.AppImage`
 
 > **macOS:** bản build không ký sẽ bị Gatekeeper chặn trên máy khác. Phát hành
-> thật cần chứng chỉ **Developer ID Application** + notarize. Icon hiện là
-> placeholder (`build-resources/icon.png`, sinh bằng `npm run icon:build`) —
-> thay bằng thiết kế thật trước khi phát hành.
+> thật cần chứng chỉ **Developer ID Application** + notarize. Icon app
+> (`build-resources/icon.png`, microphone trên nền xanh) sinh bằng
+> `npm run icon:build`; electron-builder tự chuyển sang `.icns`/`.ico`/`.png`.
 
 Chỉ build cho nền tảng hiện tại, không đóng gói (nhanh, để thử):
 ```bash
@@ -183,8 +186,10 @@ Dưới thư mục userData của Electron (tên thư mục theo tên app — b�
 | Windows | `%APPDATA%\<tên app>\` |
 | Linux | `~/.config/<tên app>/` |
 
-Bên trong: `secrets.json`, `secrets-summary.json` (key đã mã hoá) và
-`meetings/<id>/` gồm `meeting.json`, `segments.jsonl`, `audio.wav`.
+Bên trong: `secrets.json` (Soniox), `secrets-summary.json` (LLM tóm tắt),
+`secrets-asr.json` (ASR đám mây OpenAI-compatible) — đều đã mã hoá — `settings.json`
+(cấu hình LLM/ASR không bí mật) và `meetings/<id>/` gồm `meeting.json`,
+`segments.jsonl`, `audio.wav`.
 
 ---
 
@@ -192,7 +197,7 @@ Bên trong: `secrets.json`, `secrets-summary.json` (key đã mã hoá) và
 
 | Hiện tượng | Nguyên nhân & cách xử lý |
 |---|---|
-| Bấm Bắt đầu báo "Chưa cấu hình API key" | Chưa lưu Soniox key. Vào **Cài đặt** nhập key. |
+| Bấm Bắt đầu báo "Chưa cấu hình API key" | Đang dùng Soniox mà chưa lưu key. Vào **Cài đặt** nhập key, hoặc đổi ASR sang Whisper local (không cần key). |
 | Báo "Chưa được cấp quyền micro" | OS chặn mic. Mở cài đặt hệ thống bật quyền cho app, chạy lại. |
 | "Hệ thống không có kho khoá an toàn" | Máy thiếu Keychain/DPAPI/libsecret. Cài/ bật kho khoá OS, hoặc chấp nhận rủi ro. |
 | "Không lấy được audio hệ thống — chỉ ghi mic" | macOS chưa cài BlackHole, hoặc bị từ chối chia sẻ. App tự lùi về mic. |
