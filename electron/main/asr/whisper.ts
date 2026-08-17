@@ -68,6 +68,9 @@ export interface WhisperOptions {
   sampleRate?: number;
   /** Cứ mỗi ngần này ms audio đã buffer thì transcribe một cửa sổ. */
   windowMs?: number;
+  /** Trần byte buffer (P1). Vượt → bỏ audio cũ nhất + báo dropped, chặn phình bộ
+   *  nhớ khi endpoint chậm/treo. Mặc định ~4 cửa sổ. */
+  maxBufferedBytes?: number;
 }
 
 /** Gói PCM s16le mono thành buffer WAV trong bộ nhớ (để gửi lên endpoint). */
@@ -107,12 +110,20 @@ export class WhisperASR implements ASRProvider {
   private readonly cb: ASRCallbacks;
   private readonly sampleRate: number;
   private readonly windowMs: number;
+  private readonly maxBufferedBytes: number;
 
   constructor(opts: WhisperOptions) {
     this.transcriber = opts.transcriber;
     this.cb = opts.callbacks;
     this.sampleRate = opts.sampleRate ?? 16000;
     this.windowMs = opts.windowMs ?? 5000;
+    const bytesPerWindow = (this.windowMs * this.sampleRate * 2) / 1000;
+    this.maxBufferedBytes = opts.maxBufferedBytes ?? bytesPerWindow * 4;
+  }
+
+  /** Byte PCM s16le → ms. 16 kHz mono 16-bit: 32 byte/ms. */
+  private bytesToMs(bytes: number): number {
+    return (bytes / (this.sampleRate * 2)) * 1000;
   }
 
   get state(): ASRState {
@@ -134,6 +145,21 @@ export class WhisperASR implements ASRProvider {
     if (this.stopped) return;
     this.buffer.push(pcm);
     this.bufferedBytes += pcm.length;
+    // P1: transcribe chậm/treo → buffer phình. Bỏ phần CŨ NHẤT vượt trần, tiến
+    // baseMs đúng lượng đã bỏ (timestamp cửa sổ sau vẫn khớp mốc thật) và báo
+    // dropped như đường Soniox (session cộng vào droppedAudioMs → QĐ-01/QĐ-02).
+    if (this.bufferedBytes > this.maxBufferedBytes) {
+      let dropped = 0;
+      while (this.bufferedBytes > this.maxBufferedBytes && this.buffer.length > 1) {
+        const oldest = this.buffer.shift()!;
+        this.bufferedBytes -= oldest.length;
+        dropped += oldest.length;
+      }
+      if (dropped > 0) {
+        this.baseMs += this.bytesToMs(dropped);
+        this.cb.onDroppedAudio?.(dropped);
+      }
+    }
   }
 
   /** Transcribe cửa sổ đang buffer (nếu có). Nối tiếp để không chạy chồng. */

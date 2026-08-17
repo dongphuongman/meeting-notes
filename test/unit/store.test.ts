@@ -83,7 +83,8 @@ describe('meeting.json — đọc/ghi/atomic (FR-16, NFR-05)', () => {
   });
 
   it('meeting không tồn tại → null', async () => {
-    expect(await store.readMeeting('không-có')).toBeNull();
+    // Id hợp lệ về format (id thật luôn là UUID) nhưng chưa tạo → null.
+    expect(await store.readMeeting('khong-co-id-nay')).toBeNull();
   });
 
   it('TC-ST-010: tên tiếng Việt có dấu round-trip nguyên văn', async () => {
@@ -192,5 +193,47 @@ describe('audio.wav — header vá lúc dừng (FR-11, NFR-05)', () => {
     expect(w.bytesWritten).toBe(480);
     await w.finalize();
     expect((await stat(path)).size).toBe(44 + 480);
+  });
+});
+
+// S1 (bảo mật): meetingId do renderer gửi lên KHÔNG được tin. Path traversal
+// biến deleteMeeting thành công cụ xoá file bất kỳ. meetingDir phải chặn.
+describe('S1: chống path traversal qua meetingId', () => {
+  it('deleteMeeting id traversal → throw, không xoá file ngoài meetings/', async () => {
+    const sentinel = join(root, 'SENTINEL');
+    await writeFile(sentinel, 'giữ lại');
+    await expect(store.deleteMeeting('../SENTINEL')).rejects.toThrow(/không hợp lệ|thoát khỏi/);
+    expect((await stat(sentinel)).isFile()).toBe(true); // vẫn còn
+  });
+
+  it('readMeeting / readSegments id traversal → throw', async () => {
+    await expect(store.readMeeting('../../etc/hosts')).rejects.toThrow();
+    await expect(store.readSegments('..')).rejects.toThrow();
+  });
+
+  it('các dạng id không an toàn đều bị chặn', () => {
+    for (const bad of ['../x', 'a/b', 'a\\b', '..', '.', 'a.b', '', 'x'.repeat(65)]) {
+      expect(() => store.meetingDir(bad)).toThrow();
+    }
+  });
+
+  it('id UUID hợp lệ vẫn hoạt động bình thường', async () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    await store.createMeeting(meeting({ id }));
+    expect(await store.readMeeting(id)).not.toBeNull();
+  });
+});
+
+// P3 (đua ghi WAV): session.pushAudio chạy fire-and-forget nên hai khối có thể
+// vào write() chồng nhau. Offset phải tiến đồng bộ, không đè.
+describe('P3: WavWriter ghi song song không đè offset', () => {
+  it('20 write() song song → độ dài = header + tổng byte', async () => {
+    const path = join(root, 'race.wav');
+    const w = await WavWriter.create(path);
+    const chunks = Array.from({ length: 20 }, (_, i) => Buffer.alloc(1000, i));
+    await Promise.all(chunks.map((c) => w.write(c))); // bắn cùng lúc
+    await w.finalize();
+    expect((await stat(path)).size).toBe(44 + 20 * 1000);
+    expect(w.bytesWritten).toBe(20 * 1000);
   });
 });

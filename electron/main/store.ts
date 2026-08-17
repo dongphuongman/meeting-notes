@@ -18,8 +18,9 @@ import {
   readdir,
   stat,
 } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve, sep } from 'node:path';
 import type { Segment } from './asr/types.js';
+import { isSafeId } from './validation.js';
 
 // Segment là kiểu miền dùng chung, định nghĩa một lần ở asr/types.ts (nơi
 // sinh ra segment). Re-export để nơi khác vẫn import được từ store.
@@ -52,7 +53,17 @@ export class Store {
   }
 
   meetingDir(id: string): string {
-    return join(this.meetingsRoot(), id);
+    // CHỐT AN NINH (S1): id do renderer gửi lên. Từ chối mọi id không an toàn để
+    // chặn path traversal (`../…`) — nếu không, deleteMeeting/readMeeting thành
+    // công cụ xoá/đọc file bất kỳ. isSafeId đã loại `/ \ . :`; thêm kiểm chứa
+    // trong meetings/ làm lớp phòng thủ thứ hai.
+    if (!isSafeId(id)) throw new Error(`Store: meetingId không hợp lệ: ${JSON.stringify(id)}`);
+    const root = this.meetingsRoot();
+    const dir = join(root, id);
+    if (!resolve(dir).startsWith(resolve(root) + sep)) {
+      throw new Error(`Store: đường dẫn thoát khỏi meetings/: ${JSON.stringify(id)}`);
+    }
+    return dir;
   }
 
   private meetingFile(id: string): string {
@@ -200,8 +211,13 @@ export class WavWriter {
   /** Nối một khối PCM. Vị trí ghi bám theo con trỏ file (sau header). */
   async write(pcm: Buffer): Promise<void> {
     if (!this.handle) throw new Error('WavWriter đã đóng.');
-    await this.handle.write(pcm, 0, pcm.length, WAV_HEADER_SIZE + this.written);
+    // P3: tính offset và tiến `written` ĐỒNG BỘ trước await. session.pushAudio
+    // chạy fire-and-forget nên hai chunk có thể vào write() chồng nhau; nếu tăng
+    // `written` sau await, cả hai đọc cùng offset → ghi đè. pwrite theo vị trí
+    // vào các offset khác nhau trên cùng fd là an toàn.
+    const offset = WAV_HEADER_SIZE + this.written;
     this.written += pcm.length;
+    await this.handle.write(pcm, 0, pcm.length, offset);
   }
 
   /** Vá header với size thật rồi đóng (đường dừng bình thường, FR-11). */

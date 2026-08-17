@@ -162,6 +162,15 @@ async function createWindow(): Promise<void> {
     return { action: 'deny' };
   });
 
+  // S2: chặn điều hướng top-level rời bundle app. Router là hand-rolled (không đổi
+  // URL), nên mọi will-navigate tới URL khác trang hiện tại là bất thường → chặn;
+  // nếu là http(s) thì mở ngoài. Reload (URL trùng) vẫn cho qua.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url === mainWindow?.webContents.getURL()) return;
+    event.preventDefault();
+    if (url.startsWith('https:') || url.startsWith('http:')) void shell.openExternal(url);
+  });
+
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   if (DEV_SERVER) {
     await mainWindow.loadURL(DEV_SERVER);

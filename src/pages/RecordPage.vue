@@ -54,7 +54,7 @@ async function start(): Promise<void> {
   partial.value = null;
   asrDead.value = false;
   unsub = window.api.onSessionEvent((evt) => {
-    if (evt.type === 'segment') segments.value = [...segments.value, evt.segment];
+    if (evt.type === 'segment') segments.value.push(evt.segment); // push: O(1), tránh copy cả mảng mỗi segment (P2)
     else if (evt.type === 'partial') partial.value = { text: evt.text, speakerId: evt.speakerId };
     else if (evt.type === 'asr_dead') asrDead.value = true;
   });

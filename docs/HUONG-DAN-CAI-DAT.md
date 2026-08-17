@@ -166,7 +166,7 @@ npx electron-builder --dir      # ra thư mục app chưa nén trong release/
 ```bash
 npm run typecheck        # tsc + vue-tsc (BẮT BUỘC trước commit)
 npm run lint             # eslint
-npm test                 # 235 test unit + tích hợp
+npm test                 # 263 test unit + tích hợp
 npm run test:unit
 npm run test:integration
 npm run test:e2e         # build app rồi chạy Playwright trên Electron thật

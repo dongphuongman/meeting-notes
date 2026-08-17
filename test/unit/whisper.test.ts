@@ -108,6 +108,50 @@ describe('WhisperASR', () => {
   });
 });
 
+// P1: transcribe chậm/treo không được để buffer phình vô hạn. Vượt trần thì bỏ
+// audio cũ nhất + báo dropped (như Soniox), timestamp không lùi.
+describe('WhisperASR backpressure (P1)', () => {
+  it('transcribe treo + đẩy audio vượt trần → bỏ audio cũ, báo onDroppedAudio', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let calls = 0;
+    const rec = { dropped: 0, segments: [] as Segment[] };
+    const asr = new WhisperASR({
+      transcriber: {
+        transcribe: async () => {
+          calls++;
+          if (calls === 1) await gate; // lần đầu treo để buffer dồn lại
+          return 'x';
+        },
+      },
+      callbacks: {
+        onSegment: (s) => rec.segments.push(s),
+        onDroppedAudio: (b) => (rec.dropped += b),
+      },
+      windowMs: 100000, // ngưỡng tự-flush rất cao → không tự chạy timer
+      maxBufferedBytes: 6400, // ~200 ms audio
+    });
+    await asr.start();
+    asr.pushAudio(chunk(100)); // 3200 byte
+    const flushing = asr.flush(); // rút vào transcribe (đang treo)
+    for (let i = 0; i < 10; i++) asr.pushAudio(chunk(100)); // 32000 byte >> trần
+
+    expect(rec.dropped).toBeGreaterThan(0); // đã bỏ audio cũ, không phình
+
+    release();
+    await flushing;
+    await asr.stop();
+    // Timestamp không lùi (mỗi segment endMs ≥ startMs; startMs không giảm dần).
+    let prev = -1;
+    for (const s of rec.segments) {
+      expect(s.endMs).toBeGreaterThanOrEqual(s.startMs);
+      expect(s.startMs).toBeGreaterThanOrEqual(prev);
+      prev = s.startMs;
+    }
+    expect(asr.state).toBe('finished');
+  });
+});
+
 describe('HttpTranscriber', () => {
   afterEach(() => vi.unstubAllGlobals());
 

@@ -11,7 +11,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeJsonAtomic, type Store, type Meeting, type Segment } from './store.js';
-import { validateSpeakerName, validateMeetingTitle } from './validation.js';
+import { validateSpeakerName, validateMeetingTitle, isSafeId } from './validation.js';
 
 // ── Ước lượng & chia khối ─────────────────────────────────────────────────────
 
@@ -280,6 +280,8 @@ export async function renameSpeaker(
 ): Promise<RenameResult> {
   const v = validateSpeakerName(rawName);
   if (!v.ok) return { ok: false, message: v.message };
+  // S4: speakerId do renderer gửi lên, dùng làm khoá speakerNames — chặn giá trị lạ.
+  if (!isSafeId(speakerId)) return { ok: false, message: 'Mã người nói không hợp lệ.' };
 
   const meeting = await deps.store.readMeeting(meetingId);
   if (!meeting) return { ok: false, message: 'Không tìm thấy cuộc họp.' };

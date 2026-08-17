@@ -9,6 +9,17 @@
 export const MEETING_TITLE_MAX = 200;
 export const SPEAKER_NAME_MAX = 50;
 
+// ID an toàn để dựng đường dẫn (meetingId) và làm khoá (speakerId). CHỈ chữ/số/
+// `_`/`-`, tối đa 64 ký tự. Loại mọi ký tự dựng path traversal được: `/`, `\`,
+// `.` (nên chặn `..`), `:`, NUL. randomUUID() luôn khớp (hex + `-`).
+// Đây là chốt an ninh: id do renderer gửi lên, KHÔNG được tin là hợp lệ sẵn.
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Id có an toàn để ghép vào đường dẫn / dùng làm khoá không? (S1/S4) */
+export function isSafeId(id: unknown): id is string {
+  return typeof id === 'string' && SAFE_ID_RE.test(id);
+}
+
 // Đếm cụm grapheme để emoji ghép (ZWJ) tính là 1, và để nhất quán mọi nền tảng.
 const graphemeSegmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
 

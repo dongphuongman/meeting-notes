@@ -25,6 +25,22 @@ interface SettingsFile {
   asr?: AsrConfig;
 }
 
+/** S3: endpoint do người dùng đặt được fetch Ở MAIN (bỏ qua CSP renderer). Chỉ
+ *  cho http/https; rỗng = dùng mặc định. Chặn scheme lạ (file:, javascript:…). */
+function assertEndpoint(endpoint: string): void {
+  const e = endpoint.trim();
+  if (e === '') return;
+  let protocol: string;
+  try {
+    protocol = new URL(e).protocol;
+  } catch {
+    throw new Error('Endpoint không hợp lệ (URL sai định dạng).');
+  }
+  if (protocol !== 'http:' && protocol !== 'https:') {
+    throw new Error('Endpoint chỉ chấp nhận http:// hoặc https://');
+  }
+}
+
 export class Settings {
   constructor(private readonly filePath: string) {}
 
@@ -42,6 +58,7 @@ export class Settings {
   }
 
   async setLLM(cfg: LLMConfig): Promise<void> {
+    assertEndpoint(cfg.endpoint);
     const cur = await this.read();
     await writeJsonAtomic(this.filePath, { ...cur, llm: { endpoint: cfg.endpoint.trim(), model: cfg.model.trim() } });
   }
@@ -57,6 +74,7 @@ export class Settings {
   }
 
   async setASR(cfg: AsrConfig): Promise<void> {
+    assertEndpoint(cfg.endpoint);
     const cur = await this.read();
     const provider: AsrProviderId = cfg.provider === 'whisper' ? 'whisper' : 'soniox';
     await writeJsonAtomic(this.filePath, {

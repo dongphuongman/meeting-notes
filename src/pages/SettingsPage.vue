@@ -33,17 +33,27 @@ async function refresh(): Promise<void> {
 onMounted(refresh);
 
 async function saveLLMConfig(): Promise<void> {
-  await window.api.setLLMConfig({ endpoint: llmEndpoint.value, model: llmModel.value });
-  await refresh();
+  savedMsg.value = '';
+  try {
+    await window.api.setLLMConfig({ endpoint: llmEndpoint.value, model: llmModel.value });
+    await refresh();
+  } catch {
+    savedMsg.value = t('settings.badEndpoint'); // endpoint không phải http(s)
+  }
 }
 
 async function saveASRConfig(): Promise<void> {
-  await window.api.setASRConfig({
-    provider: asrProvider.value,
-    endpoint: whisperEndpoint.value,
-    model: whisperModel.value,
-  });
-  await refresh();
+  savedMsg.value = '';
+  try {
+    await window.api.setASRConfig({
+      provider: asrProvider.value,
+      endpoint: whisperEndpoint.value,
+      model: whisperModel.value,
+    });
+    await refresh();
+  } catch {
+    savedMsg.value = t('settings.badEndpoint');
+  }
 }
 
 async function saveAsrKey(): Promise<void> {
@@ -107,6 +117,7 @@ async function saveSummaryKey(): Promise<void> {
         </div>
         <p class="muted">{{ hasAsrKey ? '●●●●●●' : '—' }}</p>
         <p class="muted">{{ t('settings.whisperHint') }}</p>
+        <p v-if="savedMsg" class="muted">{{ savedMsg }}</p>
       </template>
     </section>
 
@@ -138,6 +149,7 @@ async function saveSummaryKey(): Promise<void> {
         <button class="primary" @click="saveLLMConfig">{{ t('settings.saveKey') }}</button>
       </div>
       <p class="muted">{{ t('settings.llmHint') }}</p>
+      <p v-if="savedMsg" class="muted">{{ savedMsg }}</p>
     </section>
 
     <section style="margin-bottom: 24px">
