@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Meeting Notes — Thiết kế giao diện</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#E9EDE9;
+  --surface:#FBFCFB;
+  --ink:#14201B;
+  --ink-2:#5A6B62;
+  --ink-3:#8A9992;
+  --line:#CBD4CD;
+  --line-soft:#DFE5E0;
+  --rec:#C8322A;
+  --warn-bg:#FBF3E2;
+  --warn-line:#E0C48A;
+  --warn-ink:#7A5A14;
+  --spk-a:#1F5F8B;
+  --spk-b:#6B4E9E;
+  --spk-c:#2E7D5B;
+  --spk-d:#A8632B;
+  --radius:3px;
+  --rail:196px;
+  --ribbon:78px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Be Vietnam Pro',system-ui,sans-serif;
+  background:var(--paper);color:var(--ink);
+  font-size:14px;line-height:1.55;
+  padding:32px 20px 80px;
+}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- khung trang mockup ---------- */
+.page-head{max-width:1120px;margin:0 auto 26px}
+.page-head h1{font-size:19px;font-weight:600;letter-spacing:-.01em}
+.page-head p{color:var(--ink-2);max-width:62ch;margin-top:6px}
+
+.tabs{
+  max-width:1120px;margin:0 auto 18px;display:flex;flex-wrap:wrap;gap:6px;
+  border-bottom:1px solid var(--line);padding-bottom:14px;
+}
+.tab{
+  font:500 12px/1 'Be Vietnam Pro',sans-serif;
+  padding:8px 12px;border:1px solid var(--line);background:transparent;
+  color:var(--ink-2);border-radius:var(--radius);cursor:pointer;
+}
+.tab:hover{border-color:var(--ink-3);color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.tab:focus-visible{outline:2px solid var(--spk-a);outline-offset:2px}
+
+.screen-note{
+  max-width:1120px;margin:0 auto 14px;
+  font-size:12.5px;color:var(--ink-2);
+  border-left:2px solid var(--line);padding-left:12px;
+}
+.screen-note b{color:var(--ink);font-weight:600}
+
+/* ---------- cửa sổ app ---------- */
+.win{
+  max-width:1120px;margin:0 auto;background:var(--surface);
+  border:1px solid var(--line);border-radius:6px;overflow:hidden;
+  box-shadow:0 1px 0 rgba(20,32,27,.04),0 12px 28px -18px rgba(20,32,27,.35);
+}
+.titlebar{
+  height:34px;display:flex;align-items:center;gap:7px;padding:0 13px;
+  border-bottom:1px solid var(--line-soft);background:var(--paper);
+}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.titlebar span{margin-left:8px;font-size:11.5px;color:var(--ink-3);letter-spacing:.02em}
+
+.body{display:flex;min-height:558px}
+.screen{display:none}
+.screen.on{display:block}
+
+/* ---------- thanh điều hướng trái ---------- */
+.rail{
+  width:var(--rail);flex-shrink:0;border-right:1px solid var(--line-soft);
+  background:var(--paper);padding:16px 10px;display:flex;flex-direction:column;
+}
+.brand{
+  display:flex;align-items:center;gap:9px;padding:0 8px 16px;
+  font-weight:600;font-size:13.5px;letter-spacing:-.01em;
+}
+.brand-mark{
+  width:19px;height:19px;border:1.5px solid var(--ink);border-radius:50%;
+  display:grid;place-items:center;flex-shrink:0;
+}
+.brand-mark i{width:7px;height:7px;background:var(--ink);border-radius:50%;display:block}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{
+  display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:var(--radius);
+  color:var(--ink-2);text-decoration:none;font-size:13px;
+}
+.nav a:hover{background:var(--line-soft)}
+.nav a.on{background:var(--ink);color:var(--surface);font-weight:500}
+.nav svg{width:15px;height:15px;flex-shrink:0}
+.rail-foot{margin-top:auto;padding:0 8px}
+.lang{
+  display:inline-flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
+  font:500 11px/1 'Be Vietnam Pro',sans-serif;
+}
+.lang button{
+  padding:5px 9px;border:0;background:transparent;color:var(--ink-3);cursor:pointer;font:inherit;
+}
+.lang button.on{background:var(--ink);color:var(--surface)}
+
+/* ---------- vùng nội dung ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{
+  padding:15px 22px;border-bottom:1px solid var(--line-soft);
+  display:flex;align-items:center;gap:14px;
+}
+.topbar h2{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.topbar .sub{font-size:12px;color:var(--ink-3)}
+.spacer{margin-left:auto}
+.content{flex:1;overflow:auto;padding:22px}
+
+/* ---------- nút ---------- */
+.btn{
+  font:500 13px/1 'Be Vietnam Pro',sans-serif;padding:9px 15px;border-radius:var(--radius);
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;
+  display:inline-flex;align-items:center;gap:7px;
+}
+.btn:hover{border-color:var(--ink-3)}
+.btn:focus-visible{outline:2px solid var(--spk-a);outline-offset:2px}
+.btn-primary{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn-primary:hover{background:#0B1712}
+.btn-rec{background:var(--rec);border-color:var(--rec);color:#fff}
+.btn-rec:hover{background:#A9251E}
+.btn-sm{padding:6px 11px;font-size:12px}
+.btn-ghost{border-color:transparent;color:var(--ink-2)}
+.btn-ghost:hover{background:var(--line-soft);border-color:transparent}
+
+/* ---------- màn hình chờ ---------- */
+.idle{max-width:430px;margin:56px auto;text-align:center}
+.idle-mark{
+  width:66px;height:66px;margin:0 auto 22px;border:1.5px solid var(--line);
+  border-radius:50%;display:grid;place-items:center;
+}
+.idle-mark i{width:18px;height:18px;border-radius:50%;background:var(--ink-3);display:block}
+.idle h3{font-size:17px;font-weight:600;letter-spacing:-.01em;margin-bottom:7px}
+.idle p{color:var(--ink-2);margin-bottom:24px}
+.source-pick{
+  border:1px solid var(--line-soft);border-radius:var(--radius);text-align:left;
+  margin-bottom:18px;overflow:hidden;
+}
+.source-opt{
+  display:flex;gap:11px;align-items:flex-start;padding:11px 13px;cursor:pointer;
+  border-bottom:1px solid var(--line-soft);
+}
+.source-opt:last-child{border-bottom:0}
+.source-opt:hover{background:var(--paper)}
+.source-opt input{margin-top:3px;accent-color:var(--ink)}
+.source-opt .t{font-weight:500;font-size:13px}
+.source-opt .d{font-size:11.5px;color:var(--ink-3);margin-top:1px}
+.source-opt.disabled{opacity:.55;cursor:not-allowed}
+
+/* ---------- dải thời gian (điểm ký hiệu) ---------- */
+.transcript{display:flex;gap:0;align-items:stretch}
+.ribbon{
+  width:var(--ribbon);flex-shrink:0;position:relative;
+  border-right:1px solid var(--line-soft);
+}
+.turns{flex:1;min-width:0;padding-left:20px}
+
+.tick{
+  position:relative;height:100%;
+}
+.turn{display:flex;gap:0;margin-bottom:2px}
+.turn-time{
+  width:var(--ribbon);flex-shrink:0;position:relative;padding-top:2px;
+  border-right:1px solid var(--line-soft);
+}
+.turn-time .tc{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-3);
+  font-variant-numeric:tabular-nums;padding-right:13px;text-align:right;display:block;
+}
+.turn-time .band{
+  position:absolute;right:-1px;top:3px;bottom:6px;width:2px;border-radius:1px;
+}
+.turn-body{flex:1;min-width:0;padding:0 0 16px 20px}
+.turn-name{font-size:12px;font-weight:600;margin-bottom:3px;letter-spacing:.01em}
+.turn-text{font-size:13.5px;line-height:1.62;color:var(--ink)}
+
+.gap{display:flex;margin-bottom:2px}
+.gap-time{
+  width:var(--ribbon);flex-shrink:0;position:relative;border-right:1px solid var(--line-soft);
+}
+.gap-time .band{
+  position:absolute;right:-1px;top:0;bottom:0;width:2px;
+  background:repeating-linear-gradient(180deg,var(--warn-line) 0 3px,transparent 3px 7px);
+}
+.gap-body{
+  flex:1;padding:11px 0 11px 20px;
+}
+.gap-inner{
+  border:1px dashed var(--warn-line);background:var(--warn-bg);border-radius:var(--radius);
+  padding:9px 13px;font-size:12.5px;color:var(--warn-ink);
+}
+.gap-inner b{font-weight:600}
+
+.interim{display:flex}
+.interim .turn-time{border-right:1px solid var(--line-soft)}
+.interim-body{flex:1;padding:0 0 8px 20px}
+.interim-text{
+  font-size:13.5px;line-height:1.62;color:var(--ink-3);font-style:italic;
+}
+.caret{
+  display:inline-block;width:6px;height:14px;background:var(--ink-3);
+  vertical-align:-2px;margin-left:2px;animation:blink 1.1s steps(2) infinite;
+}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- thanh trạng thái ghi ---------- */
+.recbar{
+  display:flex;align-items:center;gap:14px;padding:13px 22px;
+  border-bottom:1px solid var(--line-soft);background:var(--paper);
+}
+.recdot{width:9px;height:9px;border-radius:50%;background:var(--rec);flex-shrink:0;animation:pulse 1.9s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.28}}
+.recdot.dead{background:var(--ink-3);animation:none}
+.rec-label{font-weight:600;font-size:13px}
+.rec-meta{font-size:12px;color:var(--ink-2)}
+.rec-clock{
+  font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:500;
+  letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+}
+.footbar{
+  padding:13px 22px;border-top:1px solid var(--line-soft);display:flex;gap:9px;align-items:center;
+}
+
+/* ---------- dải cảnh báo ---------- */
+.banner{
+  display:flex;gap:11px;align-items:flex-start;padding:11px 14px;
+  background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--radius);
+  font-size:12.5px;color:var(--warn-ink);margin-bottom:18px;
+}
+.banner .bt{font-weight:600;display:block;margin-bottom:2px}
+.banner svg{width:15px;height:15px;flex-shrink:0;margin-top:1px}
+.banner .spacer{margin-left:auto}
+
+/* ---------- chip người nói ---------- */
+.speakers{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:20px;align-items:center}
+.chip{
+  display:inline-flex;align-items:center;gap:7px;padding:5px 11px;
+  border:1px solid var(--line);border-radius:100px;font-size:12.5px;background:var(--surface);
+  cursor:pointer;
+}
+.chip:hover{border-color:var(--ink-3)}
+.chip i{width:7px;height:7px;border-radius:50%;display:block;flex-shrink:0}
+.chip.editing{border-color:var(--ink);padding:3px 5px 3px 11px}
+.chip input{
+  border:0;font:inherit;font-family:'Be Vietnam Pro',sans-serif;width:104px;
+  background:transparent;color:var(--ink);outline:none;
+}
+.chip .count{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-3)}
+
+/* ---------- tóm tắt ---------- */
+.summary{
+  border:1px solid var(--line-soft);border-radius:var(--radius);
+  padding:18px 20px;margin-bottom:24px;background:var(--surface);
+}
+.summary h4{
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:12px;
+}
+.summary h5{font-size:13px;font-weight:600;margin:15px 0 6px}
+.summary p{font-size:13.5px;line-height:1.62;color:var(--ink)}
+.summary ul{margin:0;padding-left:17px}
+.summary li{font-size:13.5px;line-height:1.62;margin-bottom:4px}
+.owner{
+  font-family:'IBM Plex Mono',monospace;font-size:11.5px;
+  background:var(--paper);padding:1px 5px;border-radius:2px;
+}
+
+/* ---------- lịch sử ---------- */
+.list{border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden}
+.row{
+  display:flex;align-items:center;gap:16px;padding:14px 17px;
+  border-bottom:1px solid var(--line-soft);cursor:pointer;
+}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--paper)}
+.row-date{
+  font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink-3);
+  width:88px;flex-shrink:0;
+}
+.row-main{flex:1;min-width:0}
+.row-title{font-size:13.5px;font-weight:500;margin-bottom:2px}
+.row-meta{font-size:11.5px;color:var(--ink-3)}
+.row-dur{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-2)}
+.tag{
+  font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  padding:2px 7px;border-radius:2px;
+}
+.tag-done{background:#E2EDE6;color:#2E7D5B}
+.tag-raw{background:var(--line-soft);color:var(--ink-2)}
+.tag-gap{background:var(--warn-bg);color:var(--warn-ink)}
+
+/* ---------- cài đặt ---------- */
+.field{margin-bottom:22px;max-width:520px}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:5px}
+.field .hint{font-size:11.5px;color:var(--ink-3);margin-bottom:8px;line-height:1.5}
+.field input[type=text],.field input[type=password]{
+  width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius);
+  font:13px 'IBM Plex Mono',monospace;background:var(--surface);color:var(--ink);
+}
+.field input:focus{outline:2px solid var(--spk-a);outline-offset:-1px;border-color:transparent}
+.keystate{
+  display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2);margin-top:7px;
+}
+.keystate i{width:6px;height:6px;border-radius:50%;background:var(--spk-c);display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.seg button{padding:8px 15px;border:0;background:transparent;font:13px 'Be Vietnam Pro',sans-serif;cursor:pointer;color:var(--ink-2)}
+.seg button.on{background:var(--ink);color:var(--surface);font-weight:500}
+.counter{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-3);float:right}
+
+/* ---------- hộp thoại ---------- */
+.modal-wrap{
+  position:relative;min-height:558px;display:grid;place-items:center;
+  background:var(--paper);
+}
+.scrim{position:absolute;inset:0;background:rgba(20,32,27,.34)}
+.modal{
+  position:relative;width:440px;background:var(--surface);border:1px solid var(--line);
+  border-radius:5px;padding:24px;box-shadow:0 18px 40px -20px rgba(20,32,27,.5);
+}
+.modal h3{font-size:15px;font-weight:600;margin-bottom:9px;letter-spacing:-.01em}
+.modal p{font-size:13px;color:var(--ink-2);line-height:1.6;margin-bottom:15px}
+.cost{
+  border:1px solid var(--line-soft);border-radius:var(--radius);
+  padding:13px 15px;margin-bottom:17px;background:var(--paper);
+}
+.cost-row{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0}
+.cost-row b{font-family:'IBM Plex Mono',monospace;font-weight:600}
+.modal-acts{display:flex;gap:9px;justify-content:flex-end}
+
+/* ---------- tiến độ ---------- */
+.prog{margin-bottom:15px}
+.prog-bar{height:3px;background:var(--line-soft);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:var(--ink);width:66%}
+.prog-label{
+  display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-3);
+  margin-top:7px;font-family:'IBM Plex Mono',monospace;
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>AI Meeting Notes — thiết kế giao diện</h1>
+  <p>Tám màn hình phủ các trạng thái đã chốt trong QĐ-01…QĐ-06. Bấm tab để xem từng màn hình.</p>
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true" data-s="idle">1 · Chờ ghi</button>
+  <button class="tab" role="tab" aria-selected="false" data-s="rec">2 · Đang ghi</button>
+  <button class="tab" role="tab" aria-selected="false" data-s="degraded">3 · Mất transcript</button>
+  <button class="tab" role="tab" aria-selected="false" data-s="notes">4 · Biên bản</button>
+  <button class="tab" role="tab" aria-selected="false" data-s="stale">5 · Tóm tắt cũ</button>
+  <button class="tab" role="tab" aria-selected="false" data-s="history">6 · Lịch sử</button>
+  <button class="tab" role="tab" aria-selected="false" data-s="cost">7 · Xác nhận chi phí</button>
+  <button class="tab" role="tab" aria-selected="false" data-s="settings">8 · Cài đặt</button>
+</div>
+
+<div class="screen-note" id="note"></div>
+
+<div class="win">
+  <div class="titlebar">
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <span>AI Meeting Notes</span>
+  </div>
+
+  <!-- ============ 1 · CHỜ GHI ============ -->
+  <div class="screen on" id="s-idle">
+    <div class="body">
+      <nav class="rail">
+        <div class="brand"><span class="brand-mark"><i></i></span> Meeting Notes</div>
+        <div class="nav">
+          <a href="#" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg> Ghi âm</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Lịch sử</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg> Cài đặt</a>
+        </div>
+        <div class="rail-foot">
+          <div class="lang"><button class="on">VI</button><button>EN</button></div>
+        </div>
+      </nav>
+      <div class="main">
+        <div class="topbar"><h2>Ghi âm</h2><span class="sub">Sẵn sàng</span></div>
+        <div class="content">
+          <div class="idle">
+            <div class="idle-mark"><i></i></div>
+            <h3>Bắt đầu một cuộc họp</h3>
+            <p>Âm thanh được ghi và lưu trên máy này. Nội dung nói được gửi tới Soniox để chuyển thành văn bản.</p>
+            <div class="source-pick">
+              <label class="source-opt">
+                <input type="radio" name="src" checked>
+                <span><span class="t">Micro</span><span class="d">Thiết bị mặc định — MacBook Pro Microphone</span></span>
+              </label>
+              <label class="source-opt">
+                <input type="radio" name="src">
+                <span><span class="t">Micro và âm thanh hệ thống</span><span class="d">Ghi cả tiếng người gọi từ Zoom, Meet</span></span>
+              </label>
+              <label class="source-opt disabled">
+                <input type="radio" name="src" disabled>
+                <span><span class="t">Chỉ âm thanh hệ thống</span><span class="d">Cần cài BlackHole trên macOS. Xem hướng dẫn</span></span>
+              </label>
+            </div>
+            <button class="btn btn-rec" style="width:100%;justify-content:center;padding:12px">
+              <span style="width:8px;height:8px;border-radius:50%;background:#fff;display:block"></span>
+              Bắt đầu ghi
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 2 · ĐANG GHI ============ -->
+  <div class="screen" id="s-rec">
+    <div class="body">
+      <nav class="rail">
+        <div class="brand"><span class="brand-mark"><i></i></span> Meeting Notes</div>
+        <div class="nav">
+          <a href="#" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg> Ghi âm</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Lịch sử</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg> Cài đặt</a>
+        </div>
+        <div class="rail-foot"><div class="lang"><button class="on">VI</button><button>EN</button></div></div>
+      </nav>
+      <div class="main">
+        <div class="recbar">
+          <span class="recdot"></span>
+          <span class="rec-label">Đang ghi</span>
+          <span class="rec-meta">3 người nói · 24 đoạn · đã lưu</span>
+          <span class="spacer"></span>
+          <span class="rec-clock">00:14:32</span>
+        </div>
+        <div class="content">
+          <div class="turn">
+            <div class="turn-time"><span class="tc">13:58</span><span class="band" style="background:var(--spk-a)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-a)">Người nói 1</div>
+              <div class="turn-text">Về phần kiểm thử thì mình đề xuất làm fake server trước, vì không có nó thì không dựng được tình huống rớt mạng.</div>
+            </div>
+          </div>
+          <div class="turn">
+            <div class="turn-time"><span class="tc">14:11</span><span class="band" style="background:var(--spk-c)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-c)">Người nói 3</div>
+              <div class="turn-text">Đồng ý. Mình lo là gọi API thật mỗi lần chạy CI thì vừa chậm vừa tốn tiền.</div>
+            </div>
+          </div>
+          <div class="turn">
+            <div class="turn-time"><span class="tc">14:26</span><span class="band" style="background:var(--spk-b)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-b)">Người nói 2</div>
+              <div class="turn-text">Vậy chốt là Phase 0 làm fake server. Ai nhận phần đó?</div>
+            </div>
+          </div>
+          <div class="interim">
+            <div class="turn-time"><span class="tc">14:32</span><span class="band" style="background:var(--spk-a);opacity:.4"></span></div>
+            <div class="interim-body">
+              <div class="turn-name" style="color:var(--ink-3)">Người nói 1</div>
+              <div class="interim-text">mình nhận được, tuần này mình xong<span class="caret"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="footbar">
+          <button class="btn btn-rec">Dừng ghi</button>
+          <button class="btn btn-ghost btn-sm">Xem biên bản</button>
+          <span class="spacer"></span>
+          <span style="font-size:11.5px;color:var(--ink-3)">Mỗi đoạn được lưu ngay khi chốt</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 3 · MẤT TRANSCRIPT ============ -->
+  <div class="screen" id="s-degraded">
+    <div class="body">
+      <nav class="rail">
+        <div class="brand"><span class="brand-mark"><i></i></span> Meeting Notes</div>
+        <div class="nav">
+          <a href="#" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg> Ghi âm</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Lịch sử</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg> Cài đặt</a>
+        </div>
+        <div class="rail-foot"><div class="lang"><button class="on">VI</button><button>EN</button></div></div>
+      </nav>
+      <div class="main">
+        <div class="recbar">
+          <span class="recdot"></span>
+          <span class="rec-label">Đang ghi</span>
+          <span class="rec-meta">Âm thanh vẫn được lưu</span>
+          <span class="spacer"></span>
+          <span class="rec-clock">00:21:07</span>
+        </div>
+        <div class="content">
+          <div class="banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>
+              <b class="bt">Mất kết nối tới Soniox — văn bản đã dừng</b>
+              Bản ghi âm vẫn tiếp tục và không mất gì. Sau khi họp xong, bạn có thể tạo văn bản lại từ file ghi âm.
+            </span>
+            <span class="spacer"></span>
+            <button class="btn btn-sm">Thử lại</button>
+          </div>
+
+          <div class="turn">
+            <div class="turn-time"><span class="tc">16:02</span><span class="band" style="background:var(--spk-b)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-b)">Người nói 2</div>
+              <div class="turn-text">Phần ước lượng token thì mình để hệ số bi quan, hai ký tự tính một token.</div>
+            </div>
+          </div>
+
+          <div class="gap">
+            <div class="gap-time"><span class="band"></span></div>
+            <div class="gap-body">
+              <div class="gap-inner">
+                <b>16:18 – 21:07 · 4 phút 49 giây không có văn bản</b><br>
+                Âm thanh đoạn này đã được lưu đầy đủ.
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footbar">
+          <button class="btn btn-rec">Dừng ghi</button>
+          <span class="spacer"></span>
+          <span style="font-size:11.5px;color:var(--ink-3)">Âm thanh: đang ghi · Văn bản: đã dừng</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 4 · BIÊN BẢN ============ -->
+  <div class="screen" id="s-notes">
+    <div class="body">
+      <nav class="rail">
+        <div class="brand"><span class="brand-mark"><i></i></span> Meeting Notes</div>
+        <div class="nav">
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg> Ghi âm</a>
+          <a href="#" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Lịch sử</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg> Cài đặt</a>
+        </div>
+        <div class="rail-foot"><div class="lang"><button class="on">VI</button><button>EN</button></div></div>
+      </nav>
+      <div class="main">
+        <div class="topbar">
+          <div>
+            <h2>Họp kế hoạch kiểm thử v2</h2>
+            <span class="sub mono">16/08/2026 · 09:30 · 42:15</span>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn btn-sm">Đổi tên</button>
+          <button class="btn btn-sm btn-primary">Sao chép Markdown</button>
+        </div>
+        <div class="content">
+          <div class="summary">
+            <h4>Tóm tắt</h4>
+            <p>Cuộc họp chốt thứ tự triển khai v2: dựng hạ tầng kiểm thử trước, sau đó mới làm provider Soniox. Lý do là không có fake server thì không dựng được các tình huống rớt mạng và quá hạn mức.</p>
+            <h5>Quyết định đã chốt</h5>
+            <ul>
+              <li>Phase 0 làm fake Soniox server trước mọi thứ khác</li>
+              <li>ASR chết không dừng ghi âm, chỉ dừng văn bản</li>
+              <li>Ước lượng token dùng hệ số hai ký tự một token</li>
+            </ul>
+            <h5>Việc cần làm</h5>
+            <ul>
+              <li>Dựng fake server với sáu kịch bản lỗi — <span class="owner">Người nói 1</span> · tuần này</li>
+              <li>Viết bộ test cho lớp lưu trữ — <span class="owner">Người nói 3</span></li>
+            </ul>
+            <h5>Còn treo</h5>
+            <ul><li>Chưa chốt ai làm phần đóng gói cho macOS</li></ul>
+          </div>
+
+          <div class="speakers">
+            <span class="chip"><i style="background:var(--spk-a)"></i> Người nói 1 <span class="count">18</span></span>
+            <span class="chip editing"><i style="background:var(--spk-b)"></i><input value="Người nói 2" placeholder="Tên"><span class="counter" style="float:none;padding-right:7px">11/50</span></span>
+            <span class="chip"><i style="background:var(--spk-c)"></i> Người nói 3 <span class="count">9</span></span>
+            <span style="font-size:11.5px;color:var(--ink-3);margin-left:5px">Bấm để đổi tên</span>
+          </div>
+
+          <div class="turn">
+            <div class="turn-time"><span class="tc">00:00</span><span class="band" style="background:var(--spk-a)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-a)">Người nói 1</div>
+              <div class="turn-text">Hôm nay mình cần chốt thứ tự làm cho bản v2, đặc biệt là phần nào phải xong trước.</div>
+            </div>
+          </div>
+          <div class="turn">
+            <div class="turn-time"><span class="tc">00:41</span><span class="band" style="background:var(--spk-c)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-c)">Người nói 3</div>
+              <div class="turn-text">Mình nghĩ lớp lưu trữ nên làm trước vì nó không phụ thuộc gì cả, mà lại là chỗ bản cũ hỏng nặng nhất.</div>
+            </div>
+          </div>
+          <div class="turn">
+            <div class="turn-time"><span class="tc">01:12</span><span class="band" style="background:var(--spk-b)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-b)">Người nói 2</div>
+              <div class="turn-text">Đồng ý, nhưng trước cả nó phải có fake server đã, không thì tới lúc test provider lại tắc.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 5 · TÓM TẮT CŨ ============ -->
+  <div class="screen" id="s-stale">
+    <div class="body">
+      <nav class="rail">
+        <div class="brand"><span class="brand-mark"><i></i></span> Meeting Notes</div>
+        <div class="nav">
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg> Ghi âm</a>
+          <a href="#" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Lịch sử</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg> Cài đặt</a>
+        </div>
+        <div class="rail-foot"><div class="lang"><button class="on">VI</button><button>EN</button></div></div>
+      </nav>
+      <div class="main">
+        <div class="topbar">
+          <div>
+            <h2>Họp kế hoạch kiểm thử v2</h2>
+            <span class="sub mono">16/08/2026 · 09:30 · 42:15</span>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn btn-sm">Đổi tên</button>
+          <button class="btn btn-sm btn-primary">Sao chép Markdown</button>
+        </div>
+        <div class="content">
+          <div class="banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>
+              <b class="bt">Tên người nói đã đổi sau khi tạo tóm tắt</b>
+              Tóm tắt bên dưới vẫn dùng tên cũ. Tạo lại sẽ tốn 6 lượt gọi API.
+            </span>
+            <span class="spacer"></span>
+            <button class="btn btn-sm btn-primary">Tạo lại tóm tắt</button>
+          </div>
+
+          <div class="summary" style="opacity:.62">
+            <h4>Tóm tắt · tên cũ</h4>
+            <p>Cuộc họp chốt thứ tự triển khai v2: dựng hạ tầng kiểm thử trước, sau đó mới làm provider Soniox.</p>
+            <h5>Việc cần làm</h5>
+            <ul>
+              <li>Dựng fake server với sáu kịch bản lỗi — <span class="owner">Người nói 1</span></li>
+              <li>Viết bộ test cho lớp lưu trữ — <span class="owner">Người nói 3</span></li>
+            </ul>
+          </div>
+
+          <div class="speakers">
+            <span class="chip"><i style="background:var(--spk-a)"></i> Anh Tuấn <span class="count">18</span></span>
+            <span class="chip"><i style="background:var(--spk-b)"></i> Chị Hà <span class="count">14</span></span>
+            <span class="chip"><i style="background:var(--spk-c)"></i> Nguyễn Thị Hồng Ánh <span class="count">9</span></span>
+          </div>
+
+          <div class="turn">
+            <div class="turn-time"><span class="tc">00:00</span><span class="band" style="background:var(--spk-a)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-a)">Anh Tuấn</div>
+              <div class="turn-text">Hôm nay mình cần chốt thứ tự làm cho bản v2, đặc biệt là phần nào phải xong trước.</div>
+            </div>
+          </div>
+          <div class="turn">
+            <div class="turn-time"><span class="tc">00:41</span><span class="band" style="background:var(--spk-c)"></span></div>
+            <div class="turn-body">
+              <div class="turn-name" style="color:var(--spk-c)">Nguyễn Thị Hồng Ánh</div>
+              <div class="turn-text">Mình nghĩ lớp lưu trữ nên làm trước vì nó không phụ thuộc gì cả.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 6 · LỊCH SỬ ============ -->
+  <div class="screen" id="s-history">
+    <div class="body">
+      <nav class="rail">
+        <div class="brand"><span class="brand-mark"><i></i></span> Meeting Notes</div>
+        <div class="nav">
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg> Ghi âm</a>
+          <a href="#" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Lịch sử</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg> Cài đặt</a>
+        </div>
+        <div class="rail-foot"><div class="lang"><button class="on">VI</button><button>EN</button></div></div>
+      </nav>
+      <div class="main">
+        <div class="topbar"><h2>Lịch sử</h2><span class="sub">7 cuộc họp</span></div>
+        <div class="content">
+          <div class="banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>
+            <span>
+              <b class="bt">Một cuộc họp chưa kết thúc đúng cách</b>
+              Ứng dụng đã đóng đột ngột lúc 14/08. Văn bản và âm thanh vẫn còn nguyên.
+            </span>
+            <span class="spacer"></span>
+            <button class="btn btn-sm">Bỏ qua</button>
+            <button class="btn btn-sm btn-primary">Khôi phục</button>
+          </div>
+
+          <div class="list">
+            <div class="row">
+              <span class="row-date">16/08 09:30</span>
+              <span class="row-main">
+                <span class="row-title">Họp kế hoạch kiểm thử v2</span>
+                <span class="row-meta">3 người nói · 61 đoạn</span>
+              </span>
+              <span class="tag tag-done">Có tóm tắt</span>
+              <span class="row-dur">42:15</span>
+            </div>
+            <div class="row">
+              <span class="row-date">15/08 16:00</span>
+              <span class="row-main">
+                <span class="row-title">Rà soát kiến trúc Soniox</span>
+                <span class="row-meta">2 người nói · 38 đoạn</span>
+              </span>
+              <span class="tag tag-raw">Chưa tóm tắt</span>
+              <span class="row-dur">27:48</span>
+            </div>
+            <div class="row">
+              <span class="row-date">14/08 10:15</span>
+              <span class="row-main">
+                <span class="row-title">Đồng bộ tiến độ tuần</span>
+                <span class="row-meta">4 người nói · 12 đoạn · thiếu 18 phút văn bản</span>
+              </span>
+              <span class="tag tag-gap">Thiếu văn bản</span>
+              <span class="row-dur">51:02</span>
+            </div>
+            <div class="row">
+              <span class="row-date">12/08 14:00</span>
+              <span class="row-main">
+                <span class="row-title">Phỏng vấn ứng viên QA</span>
+                <span class="row-meta">2 người nói · 44 đoạn</span>
+              </span>
+              <span class="tag tag-done">Có tóm tắt</span>
+              <span class="row-dur">35:20</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 7 · XÁC NHẬN CHI PHÍ ============ -->
+  <div class="screen" id="s-cost">
+    <div class="modal-wrap">
+      <div class="scrim"></div>
+      <div class="modal">
+        <h3>Tạo tóm tắt cho cuộc họp dài</h3>
+        <p>Biên bản này dài hơn một lượt xử lý, nên sẽ được chia nhỏ và tóm tắt nhiều lượt rồi gộp lại.</p>
+        <div class="cost">
+          <div class="cost-row"><span>Độ dài biên bản</span><b>~48.200 token</b></div>
+          <div class="cost-row"><span>Số phần chia nhỏ</span><b>5</b></div>
+          <div class="cost-row"><span>Số lượt gọi API</span><b>6</b></div>
+          <div class="cost-row"><span>Mô hình</span><b>qwen-plus</b></div>
+        </div>
+        <p style="font-size:12px;margin-bottom:17px">Nếu bị gián đoạn, các phần đã xong được giữ lại — lần thử sau chỉ chạy phần còn thiếu.</p>
+        <div class="modal-acts">
+          <button class="btn">Huỷ</button>
+          <button class="btn btn-primary">Tạo tóm tắt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 8 · CÀI ĐẶT ============ -->
+  <div class="screen" id="s-settings">
+    <div class="body">
+      <nav class="rail">
+        <div class="brand"><span class="brand-mark"><i></i></span> Meeting Notes</div>
+        <div class="nav">
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg> Ghi âm</a>
+          <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Lịch sử</a>
+          <a href="#" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg> Cài đặt</a>
+        </div>
+        <div class="rail-foot"><div class="lang"><button class="on">VI</button><button>EN</button></div></div>
+      </nav>
+      <div class="main">
+        <div class="topbar"><h2>Cài đặt</h2></div>
+        <div class="content">
+          <div class="field">
+            <label>Soniox API key</label>
+            <div class="hint">Dùng để chuyển giọng nói thành văn bản. Bắt buộc phải có thì mới ghi được.</div>
+            <input type="password" value="sxk_••••••••••••••••••••••••7f2a">
+            <div class="keystate"><i></i> Đã lưu vào Keychain của macOS</div>
+          </div>
+
+          <div class="field">
+            <label>Mô hình tóm tắt</label>
+            <div class="hint">Không bắt buộc. Thiếu key thì vẫn ghi và xem văn bản được, chỉ không tạo tóm tắt.</div>
+            <div class="seg" style="margin-bottom:11px">
+              <button class="on">Qwen</button><button>Kimi</button>
+            </div>
+            <input type="password" placeholder="Dán API key">
+          </div>
+
+          <div class="field">
+            <label>Ngôn ngữ trong cuộc họp</label>
+            <div class="hint">Gợi ý cho Soniox để nhận dạng chính xác hơn. Chọn được nhiều ngôn ngữ.</div>
+            <div class="seg"><button class="on">Tiếng Việt</button><button class="on">English</button><button>中文</button></div>
+          </div>
+
+          <div class="field">
+            <label>Nơi lưu dữ liệu</label>
+            <div class="hint">Âm thanh và văn bản của mọi cuộc họp nằm ở đây, trên máy này.</div>
+            <div style="display:flex;gap:9px;align-items:center">
+              <input type="text" value="~/Library/Application Support/meeting-notes" readonly style="flex:1">
+              <button class="btn btn-sm">Mở thư mục</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const notes = {
+  idle:'<b>Màn hình chờ.</b> Câu mô tả nói thẳng dữ liệu đi đâu — âm thanh ở lại máy, nội dung nói gửi lên Soniox. Lựa chọn "chỉ âm thanh hệ thống" bị mờ trên macOS kèm lý do, thay vì biến mất không giải thích.',
+  rec:'<b>Đang ghi.</b> Đồng hồ là thứ lớn nhất màn hình vì đó là thứ trấn an rằng máy đang chạy. Dòng nghiêng màu xám dưới cùng là văn bản tạm — nó sẽ tự sửa lại; văn bản đen là đã chốt và đã ghi xuống đĩa.',
+  degraded:'<b>QĐ-01 hiện ra như thế nào.</b> Chấm đỏ vẫn nhấp nháy vì <em>vẫn đang ghi âm</em>. Khoảng trống gạch chéo trên dải thời gian cho thấy chính xác đoạn nào không có văn bản, thay vì để người dùng tự phát hiện transcript nhảy cóc.',
+  notes:'<b>Biên bản.</b> Tóm tắt đặt trên cùng vì đó là thứ người ta mở ra để đọc. Người phụ trách in bằng font mono để quét mắt nhanh. Chip người nói bấm vào là sửa tên tại chỗ, có bộ đếm ký tự theo QĐ-06.',
+  stale:'<b>QĐ-05 hiện ra như thế nào.</b> Tóm tắt cũ bị làm mờ và ghi rõ "tên cũ" thay vì xoá đi — người dùng có thể vẫn cần nội dung đó. Dải cảnh báo nói trước số lượt gọi API để họ tự quyết có đáng tạo lại không.',
+  history:'<b>Lịch sử.</b> Nhãn trạng thái phân ba loại: có tóm tắt, chưa tóm tắt, thiếu văn bản. Cuộc họp 14/08 nói thẳng "thiếu 18 phút văn bản" ngay ở dòng danh sách, không giấu vào trong.',
+  cost:'<b>QĐ-03 hiện ra như thế nào.</b> Hộp thoại chỉ xuất hiện khi vượt 3 lượt gọi. Nó nói con số cụ thể trước khi tiêu tiền, và nhắc rằng gián đoạn thì không phải làm lại từ đầu.',
+  settings:'<b>Cài đặt.</b> Dòng "Đã lưu vào Keychain của macOS" là lời hứa kiểm chứng được, không phải chữ "đã mã hoá" chung chung. Đường dẫn thư mục dữ liệu hiện thẳng ra để người dùng tự kiểm tra được file của mình.'
+};
+const tabs=[...document.querySelectorAll('.tab')];
+const note=document.getElementById('note');
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));
+  tabs.forEach(t=>t.setAttribute('aria-selected',String(t.dataset.s===id)));
+  note.innerHTML=notes[id];
+}
+tabs.forEach(t=>t.addEventListener('click',()=>show(t.dataset.s)));
+show('idle');
+</script>
+</body>
+</html>

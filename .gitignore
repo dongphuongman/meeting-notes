@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+release/
+.vite/
+
+# Test / coverage artifacts
+coverage/
+playwright-report/
+test-results/
+
+# Secrets & local env (KHÔNG commit key/API)
+.env
+.env.*
+*.local
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

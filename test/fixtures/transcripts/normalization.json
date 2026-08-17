@@ -1,0 +1,8 @@
+{
+  "note": "Cùng nội dung, hai dạng chuẩn hoá khác nhau. NFC dựng sẵn, NFD tách dấu.",
+  "nfcCodepointLength": 122,
+  "nfdCodepointLength": 161,
+  "nfcByteLength": 168,
+  "nfdByteLength": 202,
+  "equalAfterNFC": true
+}

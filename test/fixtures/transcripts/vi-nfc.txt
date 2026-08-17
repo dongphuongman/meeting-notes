@@ -1,0 +1,3 @@
+Cuộc họp về kế hoạch triển khai quý bốn.
+Người trình bày: Nguyễn Thị Hoà.
+Chủ đề: đồng bộ hoá dữ liệu và bảo mật khoá API.

@@ -1,0 +1,24 @@
+{
+  "id": "TC-SEG-005/006/007",
+  "description": "Các ca biên: token final rỗng text (bỏ qua), token thiếu speaker (mặc định 1), token non-final (không persist).",
+  "cases": {
+    "emptyText": {
+      "ref": "TC-SEG-005",
+      "batches": [[{ "text": "", "is_final": true, "speaker": "1", "start_ms": 0, "end_ms": 50 }]],
+      "expectedSegmentsAfterFinish": 0
+    },
+    "missingSpeaker": {
+      "ref": "TC-SEG-006",
+      "batches": [[{ "text": "ừm", "is_final": true, "start_ms": 0, "end_ms": 200 }]],
+      "expectedDefaultSpeaker": "1"
+    },
+    "nonFinalOnly": {
+      "ref": "TC-SEG-007",
+      "batches": [
+        [{ "text": "đang", "is_final": false, "speaker": "1", "start_ms": 0, "end_ms": 200 }],
+        [{ "text": "đang nói", "is_final": false, "speaker": "1", "start_ms": 0, "end_ms": 400 }]
+      ],
+      "expectedPersistedSegments": 0
+    }
+  }
+}

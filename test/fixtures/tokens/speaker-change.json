@@ -1,0 +1,17 @@
+{
+  "id": "TC-SEG-002",
+  "description": "Đổi người nói giữa chừng: 3 token spk 1, 2 token spk 2. Phát đúng 1 segment của 1, giữ lại nhóm 2.",
+  "batches": [
+    [
+      { "text": "Chào", "is_final": true, "speaker": "1", "start_ms": 0, "end_ms": 400 },
+      { "text": " anh", "is_final": true, "speaker": "1", "start_ms": 400, "end_ms": 700 },
+      { "text": " Tuấn", "is_final": true, "speaker": "1", "start_ms": 700, "end_ms": 1000 }
+    ],
+    [
+      { "text": "Vâng", "is_final": true, "speaker": "2", "start_ms": 1000, "end_ms": 1300 },
+      { "text": " cảm ơn", "is_final": true, "speaker": "2", "start_ms": 1300, "end_ms": 1700 }
+    ]
+  ],
+  "expectedSegmentsBeforeFinish": 1,
+  "expectedSegmentsAfterFinish": 2
+}

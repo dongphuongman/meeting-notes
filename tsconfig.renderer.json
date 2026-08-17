@@ -1,0 +1,10 @@
+{
+  "//": "Renderer Vue — vue-tsc dùng cấu hình này để kiểm .vue và .ts trong src/.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "types": ["node"]
+  },
+  "include": ["src", "src/vite-env.d.ts"],
+  "exclude": ["node_modules", "dist", "release"]
+}

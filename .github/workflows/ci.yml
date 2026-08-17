@@ -1,0 +1,38 @@
+# CI Phase 0: typecheck → lint → unit → tích hợp (mục 4). E2E KHÔNG chạy ở đây —
+# Playwright/Electron cần build và bố cục UI chốt (Phase 5), chạy riêng.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Fixture nhị phân (WAV) và transcript NFC/NFD được sinh, không commit binary lớn.
+      - name: Build fixtures
+        run: npm run fixtures:build
+
+      # Thứ tự đúng theo yêu cầu: mỗi bước là một cổng, đỏ ở đâu dừng ở đó.
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Integration tests
+        run: npm run test:integration
