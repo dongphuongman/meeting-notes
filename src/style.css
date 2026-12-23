@@ -165,3 +165,9 @@ label.who {
   gap: 10px;
   align-items: center;
 }
+
+.history-search {
+  width: 100%;
+  max-width: 420px;
+  margin: 8px 0;
+}
