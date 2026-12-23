@@ -1,5 +1,5 @@
 // Chuẩn hoá và giới hạn độ dài tên (QĐ-06). Là NGUỒN DUY NHẤT của hai con số
-// 200/50 — ipc-contract lấy từ đây, UI lấy qua app:limits (FR-49), không hardcode.
+// 200/50 (và 30/10 của nhãn) — ipc-contract lấy từ đây, UI lấy qua app:limits (FR-49), không hardcode.
 //
 // Thứ tự xử lý BẮT BUỘC (mỗi bước chặn một cái bẫy tiếng Việt/dán clipboard):
 //   NFC → bỏ ký tự điều khiển → gộp khoảng trắng → cắt hai đầu → RỒI MỚI đếm.
@@ -8,6 +8,8 @@
 
 export const MEETING_TITLE_MAX = 200;
 export const SPEAKER_NAME_MAX = 50;
+export const TAG_MAX = 30;
+export const TAGS_PER_MEETING_MAX = 10;
 
 // ID an toàn để dựng đường dẫn (meetingId) và làm khoá (speakerId). CHỈ chữ/số/
 // `_`/`-`, tối đa 64 ký tự. Loại mọi ký tự dựng path traversal được: `/`, `\`,

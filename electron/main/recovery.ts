@@ -53,12 +53,10 @@ export async function sweepUnfinished(store: Store): Promise<Meeting[]> {
 
 /** Người dùng chọn khôi phục: chốt về 'stopped', lấy durationMs từ WAV. */
 export async function recoverMeeting(store: Store, meetingId: string): Promise<Meeting | null> {
-  const m = await store.readMeeting(meetingId);
-  if (!m) return null;
-  m.status = 'stopped';
-  m.durationMs = Math.round(await wavDurationMs(store, meetingId));
-  await store.writeMeeting(m);
-  return m;
+  return store.updateMeeting(meetingId, async (m) => {
+    m.status = 'stopped';
+    m.durationMs = Math.round(await wavDurationMs(store, meetingId));
+  });
 }
 
 /** Người dùng chọn bỏ: xoá hẳn. */

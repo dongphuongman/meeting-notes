@@ -166,8 +166,122 @@ label.who {
   align-items: center;
 }
 
-.history-search {
-  width: 100%;
-  max-width: 420px;
+/* Đặt sau select:focus để viền focus bàn phím không bị outline: none che mất. */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 8px 0;
+}
+.history-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.tag-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.meeting-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.meeting-info {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pinned-mark {
+  display: inline-block;
+  margin-right: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: 0.8em;
+}
+.meeting-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.meeting-tags li {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
+.review-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.tag-editor {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.tag-editor .who {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.tag-editor p {
+  margin: 4px 0;
+}
+.tag-editor .meeting-tags li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text);
+  padding-right: 2px;
+}
+.tag-remove {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+}
+.tag-add {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.tag-add input {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 320px;
+}
+.tag-error {
+  color: var(--danger);
+}
+.speaker-row {
+  flex-wrap: wrap;
 }

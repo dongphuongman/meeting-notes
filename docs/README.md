@@ -46,6 +46,18 @@ Run **Whisper local + a local LLM** and the whole pipeline is offline. See
 | 📋 Export | Copy the whole meeting as formatted Markdown |
 | 🌐 Bilingual | English / Vietnamese interface |
 
+## Tags, pinning, filtering and sorting
+
+- **Tags:** open a meeting on the **Review** page, type a tag and press Enter or
+  **Add tag**; press ✕ on a tag to remove it. Up to 10 tags per meeting, 30
+  characters each. Tags that differ only in letter case count as the same tag.
+- **Pin:** on the **History** page, **Pin** keeps a meeting at the top of the
+  list; **Unpin** releases it.
+- **Filter:** on History, search by title and/or pick one tag; **All** clears the
+  tag filter.
+- **Sort:** newest, oldest or longest first. Pinned meetings stay on top. Filter
+  and sort reset when you leave the page.
+
 ## Requirements
 
 - Node.js 22+ (Electron 43 bundles Node 22)

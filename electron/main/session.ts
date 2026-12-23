@@ -184,9 +184,23 @@ export class Session {
   /** Nhịp 30 s: chỉ cập nhật durationMs (segment đã persist riêng lúc chốt). */
   async updateDuration(): Promise<void> {
     if (!this.meeting || this.status !== 'recording') return;
-    this.meeting.durationMs = this.cfg.now() - this.startedAt;
-    await this.cfg.store.writeMeeting(this.meeting);
-    this.emit({ type: 'duration', durationMs: this.meeting.durationMs });
+    const current = this.meeting;
+    const durationMs = this.cfg.now() - this.startedAt;
+    current.durationMs = durationMs;
+    // Chỉ sửa trường của phiên; nhãn, ghim, tên… lấy từ đĩa. `status` do phiên
+    // làm chủ trong lúc ghi.
+    const saved = await this.cfg.store.updateMeeting(
+      current.id,
+      (m) => {
+        m.status = 'recording';
+        m.durationMs = durationMs;
+      },
+      current,
+    );
+    // Giữ bản trong bộ nhớ theo kịp đĩa, phòng khi file hỏng. Đang dừng thì KHÔNG
+    // thay: doStop đang giữ `current` và đổi status trên chính đối tượng đó.
+    if (saved && this.meeting === current && !this.stopResult) this.meeting = saved;
+    this.emit({ type: 'duration', durationMs });
   }
 
   /** Chờ mọi segment đang xếp hàng ghi xong (dùng trong test và khi dừng). */
@@ -229,8 +243,16 @@ export class Session {
       await this.cfg.store.deleteMeeting(meeting.id);
       result = null;
     } else {
-      await this.cfg.store.writeMeeting(meeting);
-      result = meeting;
+      // null = cuộc họp đã bị xoá trong lúc ghi, không tạo lại.
+      result = await this.cfg.store.updateMeeting(
+        meeting.id,
+        (m) => {
+          m.status = meeting.status;
+          m.durationMs = meeting.durationMs;
+          m.droppedAudioMs = meeting.droppedAudioMs;
+        },
+        meeting,
+      );
     }
 
     this.meeting = null;

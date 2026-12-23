@@ -3,6 +3,7 @@ import { ref, watch, computed, onMounted } from 'vue';
 import { useI18n, openMeetingId, lang } from '../app-state.js';
 import { buildMarkdown, speakerLabel } from '../lib/markdown.js';
 import { formatDuration } from '../lib/format.js';
+import MeetingTags from '../components/MeetingTags.vue';
 import type { Meeting, Segment } from '../../electron/main/store.js';
 import type { SummaryPlan } from '../../electron/main/summarizer.js';
 
@@ -24,8 +25,12 @@ async function load(id: string | null): Promise<void> {
     segments.value = [];
     return;
   }
-  meeting.value = await window.api.getMeeting(id);
-  segments.value = await window.api.getSegments(id);
+  const loaded = await window.api.getMeeting(id);
+  const loadedSegments = await window.api.getSegments(id);
+  // Đã chuyển sang cuộc khác trong lúc chờ thì bỏ kết quả này.
+  if (openMeetingId.value !== id) return;
+  meeting.value = loaded;
+  segments.value = loadedSegments;
   titleInput.value = meeting.value?.title ?? '';
 }
 onMounted(() => load(openMeetingId.value));
@@ -35,6 +40,13 @@ watch(openMeetingId, (id) => void load(id));
 const speakerIds = computed(() => [...new Set(segments.value.map((s) => s.speakerId))]);
 const nameOf = (id: string): string => (meeting.value ? speakerLabel(meeting.value, id) : id);
 const hasSummary = computed(() => !!meeting.value?.summary);
+
+// Chỉ lấy `tags`: không gọi load() để giữ tên đang gõ dở, và không đè tóm tắt
+// vừa tạo xong bằng bản cũ hơn.
+function onTagsUpdated(updated: Meeting): void {
+  if (meeting.value?.id !== updated.id || openMeetingId.value !== updated.id) return;
+  meeting.value = { ...meeting.value, tags: updated.tags };
+}
 
 async function copyMarkdown(): Promise<void> {
   if (!meeting.value) return;
@@ -96,11 +108,13 @@ async function rename(id: string): Promise<void> {
 
 <template>
   <div v-if="meeting">
-    <div class="row" style="justify-content: space-between">
+    <div class="row review-head">
       <input v-model="titleInput" :maxlength="200" style="flex: 1; font-size: 1.2em" data-testid="title" />
       <button data-testid="rename-title" @click="renameMeetingTitle">{{ t('action.rename') }}</button>
       <button @click="copyMarkdown">{{ copied ? '✓' : t('action.copyMarkdown') }}</button>
     </div>
+
+    <MeetingTags :key="meeting.id" :meeting="meeting" @updated="onTagsUpdated" />
 
     <div v-if="errorMsg" class="banner">{{ errorMsg }}</div>
     <div v-if="meeting.summaryStale" class="banner">{{ t('summary.stale') }}</div>
@@ -127,7 +141,7 @@ async function rename(id: string): Promise<void> {
     <p v-else class="muted">{{ t('summary.empty') }}</p>
 
     <!-- Đổi tên người nói (QĐ-05). -->
-    <div v-for="id in speakerIds" :key="id" class="row" style="margin: 4px 0">
+    <div v-for="id in speakerIds" :key="id" class="row speaker-row" style="margin: 4px 0">
       <span class="who" style="min-width: 120px">{{ nameOf(id) }}</span>
       <input v-model="renameInputs[id]" :maxlength="50" :placeholder="t('action.rename')" />
       <button @click="rename(id)">{{ t('action.rename') }}</button>
