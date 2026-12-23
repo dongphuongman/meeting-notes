@@ -66,6 +66,8 @@ Vi phạm những điều này là lỗi nghiêm trọng, kể cả khi test xan
 | QĐ-05 | Đổi tên người nói không tự sinh lại tóm tắt. Đánh dấu stale **và xoá cache** |
 | QĐ-06 | Tên cuộc họp 200 ký tự, tên người nói 50. Chuẩn hoá NFC trước khi đếm |
 
+Nhãn (SRS-01): tối đa 30 ký tự mỗi nhãn, 10 nhãn mỗi cuộc họp.
+
 Chi tiết và lý do đầy đủ ở mục 1.4 của `docs/KE-HOACH-TRIEN-KHAI.md`.
 
 ## Bản đồ file
@@ -80,11 +82,14 @@ electron/main/
   secrets.ts      safeStorage
   summarizer.ts   map-reduce, cache, ước lượng chi phí
   validation.ts   chuẩn hoá NFC, giới hạn độ dài
+  meeting-meta.ts nhãn và ghim: kiểm tra đầu vào, trả mã lỗi
   asr/
     types.ts      interface ASRProvider
     soniox.ts     WebSocket client
 src/
   audio/capture.ts  AudioWorklet, quyền mic, trộn nguồn
+  components/MeetingTags.vue  thêm/gỡ nhãn ở trang Nhắc lại
+  lib/history.ts    lọc theo nhãn, sắp xếp, thứ tự ghim
   pages/            3 trang UI (chưa viết)
 public/
   pcm-worklet.js  Float32 → Int16

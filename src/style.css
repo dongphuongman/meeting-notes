@@ -236,3 +236,52 @@ input:focus-visible {
   font-size: 0.8em;
   color: var(--muted);
 }
+
+.review-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.tag-editor {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.tag-editor .who {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.tag-editor p {
+  margin: 4px 0;
+}
+.tag-editor .meeting-tags li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text);
+  padding-right: 2px;
+}
+.tag-remove {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+}
+.tag-add {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.tag-add input {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 320px;
+}
+.tag-error {
+  color: var(--danger);
+}
+.speaker-row {
+  flex-wrap: wrap;
+}

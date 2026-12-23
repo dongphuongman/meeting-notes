@@ -2,19 +2,15 @@
 
 import { filterByTitle } from './search.js';
 
-/**
- * Trường của meeting.json mà Meeting chưa khai báo (backend đang thêm). Giao kiểu
- * nên vẫn đúng khi Meeting có thật hai trường này.
- */
-export type WithHistoryFields<T> = T & { tags?: string[]; pinned?: boolean };
-
 /** createdAt/durationMs để tuỳ chọn vì meeting.json cũ có thể thiếu. */
-export type HistoryItem = WithHistoryFields<{
+export interface HistoryItem {
   id: string;
   title: string;
   createdAt?: number;
   durationMs?: number;
-}>;
+  tags?: string[];
+  pinned?: boolean;
+}
 
 export type SortKey = 'newest' | 'oldest' | 'longest';
 export const SORT_KEYS: SortKey[] = ['newest', 'oldest', 'longest'];
