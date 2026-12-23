@@ -147,6 +147,12 @@ userData/meetings/<meetingId>/
   audio.wav        PCM thô, header vá lại lúc dừng
 ```
 
+- `meeting.json` có thêm hai trường tuỳ chọn: `tags` (mảng chuỗi đã chuẩn hoá,
+  không trùng, không phân biệt hoa thường) và `pinned` (boolean). File cũ không
+  có hai trường này vẫn đọc và sửa được.
+- Mọi thay đổi trên một cuộc họp **đã có** phải qua `store.updateMeeting`: đọc bản
+  mới nhất trên đĩa, chỉ sửa trường của mình, rồi ghi, lần lượt theo từng cuộc
+  họp. Đọc rồi `writeMeeting` sẽ ghi đè mất thay đổi của thao tác khác.
 - Segment persist **ngay khi được chốt**, không chờ nhịp 30 giây.
 - Nhịp 30 giây chỉ cập nhật `durationMs`.
 - Crash → cuộc họp kẹt ở `status: 'recording'`, `sweepUnfinished()` (recovery.ts)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, nextTick, onMounted } from 'vue';
 import { useI18n, goTo } from '../app-state.js';
 import {
   SORT_KEYS,
@@ -9,12 +9,14 @@ import {
   tagsOf,
   viewMeetings,
   type SortKey,
-  type WithHistoryFields,
 } from '../lib/history.js';
 import type { Meeting } from '../../electron/main/store.js';
 
 const { t } = useI18n();
-const meetings = ref<WithHistoryFields<Meeting>[]>([]);
+const meetings = ref<Meeting[]>([]);
+const pinError = ref<'not_found' | 'failed' | null>(null);
+const listEl = ref<HTMLElement | null>(null);
+const searchEl = ref<HTMLInputElement | null>(null);
 const loading = ref(true);
 const loadFailed = ref(false);
 // Trạng thái chỉ sống trong component: rời trang là về mặc định.
@@ -68,6 +70,30 @@ async function remove(id: string): Promise<void> {
   await window.api.deleteMeeting(id);
   await load();
 }
+
+async function togglePin(m: Meeting): Promise<void> {
+  const { id } = m;
+  const button = document.activeElement;
+  try {
+    const r = await window.api.setPinned(id, m.pinned !== true);
+    if (r.ok) {
+      pinError.value = null;
+      meetings.value = meetings.value.map((x) => (x.id === id ? { ...x, pinned: r.meeting.pinned } : x));
+    } else {
+      pinError.value = r.reason === 'not_found' ? 'not_found' : 'failed';
+      await load();
+    }
+  } catch {
+    pinError.value = 'failed';
+    await load();
+  }
+  await nextTick();
+  // Vue dời dòng trong DOM làm nút mất focus. Người dùng đã sang chỗ khác thì thôi.
+  if (document.activeElement !== button && document.activeElement !== document.body) return;
+  const pin = listEl.value?.querySelector<HTMLElement>(`[data-pin-id="${CSS.escape(id)}"]`);
+  (pin ?? searchEl.value)?.focus();
+  pin?.scrollIntoView({ block: 'nearest' });
+}
 </script>
 
 <template>
@@ -75,6 +101,7 @@ async function remove(id: string): Promise<void> {
     <h2>{{ t('nav.history') }}</h2>
     <div class="history-toolbar">
       <input
+        ref="searchEl"
         :value="query"
         @input="onInput"
         type="search"
@@ -107,6 +134,7 @@ async function remove(id: string): Promise<void> {
         {{ tag.label }}
       </button>
     </div>
+    <p v-if="pinError" class="banner" role="alert">{{ t('history.pinError.' + pinError) }}</p>
     <p v-if="loading" class="muted" role="status">{{ t('history.loading') }}</p>
     <p v-else-if="loadFailed" class="banner" role="alert">{{ t('history.loadError') }}</p>
     <template v-else>
@@ -114,20 +142,30 @@ async function remove(id: string): Promise<void> {
       <p v-if="meetings.length === 0" class="muted">{{ t('history.empty') }}</p>
       <p v-else-if="visible.length === 0" class="muted">{{ t('history.noMatch') }}</p>
     </template>
-    <div v-for="m in visible" :key="m.id" class="segment row meeting-row">
-      <div class="meeting-info">
-        <div>
-          <span v-if="m.pinned === true" class="pinned-mark">{{ t('history.pinned') }}</span>
-          <span class="meeting-title">{{ m.title }}</span>
+    <div ref="listEl">
+      <div v-for="m in visible" :key="m.id" class="segment row meeting-row">
+        <div class="meeting-info">
+          <div>
+            <span v-if="m.pinned === true" class="pinned-mark">{{ t('history.pinned') }}</span>
+            <span class="meeting-title">{{ m.title }}</span>
+          </div>
+          <div class="who">{{ t('status.' + m.status) }} · {{ fmtDuration(m.durationMs) }}</div>
+          <ul v-if="tagsOf(m).length > 0" class="meeting-tags" :aria-label="t('history.tags')">
+            <li v-for="tag in tagsOf(m)" :key="tagKey(tag)">{{ tag }}</li>
+          </ul>
         </div>
-        <div class="who">{{ t('status.' + m.status) }} · {{ fmtDuration(m.durationMs) }}</div>
-        <ul v-if="tagsOf(m).length > 0" class="meeting-tags" :aria-label="t('history.tags')">
-          <li v-for="tag in tagsOf(m)" :key="tagKey(tag)">{{ tag }}</li>
-        </ul>
-      </div>
-      <div class="row">
-        <button @click="goTo('review', m.id)">{{ t('nav.review') }}</button>
-        <button class="danger" @click="remove(m.id)">{{ t('action.delete') }}</button>
+        <div class="row">
+          <button
+            type="button"
+            :data-pin-id="m.id"
+            :aria-label="t(m.pinned === true ? 'history.unpinLabel' : 'history.pinLabel', { title: m.title })"
+            @click="togglePin(m)"
+          >
+            {{ t(m.pinned === true ? 'history.unpin' : 'history.pin') }}
+          </button>
+          <button @click="goTo('review', m.id)">{{ t('nav.review') }}</button>
+          <button class="danger" @click="remove(m.id)">{{ t('action.delete') }}</button>
+        </div>
       </div>
     </div>
   </div>
