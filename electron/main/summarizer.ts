@@ -11,6 +11,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeJsonAtomic, type Store, type Meeting, type Segment } from './store.js';
+import { applyEvent } from './session.js';
 import { validateSpeakerName, validateMeetingTitle, isSafeId } from './validation.js';
 
 // ── Ước lượng & chia khối ─────────────────────────────────────────────────────
@@ -187,6 +188,52 @@ async function loadCache(store: Store, meetingId: string): Promise<Cache> {
   }
 }
 
+/** Ghi cache khối đã xong. Cuộc họp đã xoá thì thôi; tên người nói đã đổi giữa
+ *  chừng thì XOÁ cache, vì các khối này nhúng tên cũ (FR-42). */
+async function saveCache(
+  store: Store,
+  meetingId: string,
+  cache: Cache,
+  usedNames: Record<string, string>,
+): Promise<void> {
+  await store.withMeetingLock(meetingId, async () => {
+    const latest = await store.readMeeting(meetingId);
+    if (!latest) return;
+    if (sameNames(latest.speakerNames, usedNames)) await writeJsonAtomic(cacheFile(store, meetingId), cache);
+    else await rm(cacheFile(store, meetingId), { force: true });
+  });
+}
+
+function sameNames(a: Record<string, string> = {}, b: Record<string, string> = {}): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+}
+
+// ── Trạng thái quanh lượt tóm tắt ─────────────────────────────────────────────
+// Tách khỏi nhau để KHÔNG giữ khoá trong lúc chờ LLM.
+
+/** Chuyển sang 'summarizing' nếu hợp lệ. Trả null khi không có cuộc họp. */
+export function beginSummary(store: Store, meetingId: string): Promise<Meeting | null> {
+  return store.updateMeeting(meetingId, (m) => {
+    const next = applyEvent(m.status, 'summarize');
+    if (next === 'invalid') return false;
+    m.status = next;
+    return true;
+  });
+}
+
+/** FR-34: xong thì 'done', lỗi thì lùi về 'stopped'. Chỉ đổi khi đĩa đang là
+ *  'summarizing' — không đè trạng thái của thao tác khác (vd đang ghi). */
+export async function endSummary(store: Store, meetingId: string, ok: boolean): Promise<void> {
+  await store.updateMeeting(meetingId, (m) => {
+    if (m.status !== 'summarizing') return false;
+    const next = applyEvent(m.status, ok ? 'summary_done' : 'summary_fail');
+    if (next === 'invalid') return false;
+    m.status = next;
+    return true;
+  });
+}
+
 const err = (kind: SummaryErrorKind): SummarizeResult => ({ ok: false, error: { kind, message: ERROR_MESSAGES[kind] } });
 
 /** Chạy map-reduce. Trả kết quả; KHÔNG tự đổi status (ipc lo summarizing↔done/stopped). */
@@ -220,17 +267,17 @@ export async function summarize(
       out = await deps.llm.complete(mapPrompt(chunks[i]!, meeting.speakerNames, lang));
     } catch (e) {
       if (e instanceof LLMError) {
-        await writeJsonAtomic(cacheFile(deps.store, meetingId), cache); // giữ khối đã xong
+        await saveCache(deps.store, meetingId, cache, meeting.speakerNames); // giữ khối đã xong
         return err(e.kind);
       }
       throw e;
     }
     if (out.trim() === '') {
-      await writeJsonAtomic(cacheFile(deps.store, meetingId), cache);
+      await saveCache(deps.store, meetingId, cache, meeting.speakerNames);
       return err('empty'); // không lưu tóm tắt rỗng
     }
     cache.partials[String(i)] = out;
-    await writeJsonAtomic(cacheFile(deps.store, meetingId), cache);
+    await saveCache(deps.store, meetingId, cache, meeting.speakerNames);
   }
 
   // REDUCE — 1 khối thì không cần gộp.
@@ -244,21 +291,25 @@ export async function summarize(
       summary = await deps.llm.complete(reducePrompt(partials, lang));
     } catch (e) {
       if (e instanceof LLMError) {
-        await writeJsonAtomic(cacheFile(deps.store, meetingId), cache);
+        await saveCache(deps.store, meetingId, cache, meeting.speakerNames);
         return err(e.kind);
       }
       throw e;
     }
     if (summary.trim() === '') {
-      await writeJsonAtomic(cacheFile(deps.store, meetingId), cache);
+      await saveCache(deps.store, meetingId, cache, meeting.speakerNames);
       return err('empty');
     }
   }
 
-  meeting.summary = summary;
-  meeting.summaryStale = false; // tạo lại thành công thì hết cũ (FR-43)
-  await deps.store.writeMeeting(meeting);
-  await rm(cacheFile(deps.store, meetingId), { force: true }); // xong thì xoá cache (TC-SUM-012)
+  const saved = await deps.store.updateMeeting(meetingId, async (latest) => {
+    latest.summary = summary;
+    // Tạo lại thành công thì hết cũ (FR-43), trừ khi tên người nói đã đổi trong
+    // lúc chờ LLM — tóm tắt này dùng tên cũ (QĐ-05).
+    latest.summaryStale = !sameNames(latest.speakerNames, meeting.speakerNames);
+    await rm(cacheFile(deps.store, meetingId), { force: true }); // xong thì xoá cache (TC-SUM-012)
+  });
+  if (!saved) return err('no_content'); // bị xoá trong lúc tóm tắt
   return { ok: true, summary, truncated, droppedSegments };
 }
 
@@ -283,13 +334,12 @@ export async function renameSpeaker(
   // S4: speakerId do renderer gửi lên, dùng làm khoá speakerNames — chặn giá trị lạ.
   if (!isSafeId(speakerId)) return { ok: false, message: 'Mã người nói không hợp lệ.' };
 
-  const meeting = await deps.store.readMeeting(meetingId);
+  const meeting = await deps.store.updateMeeting(meetingId, async (m) => {
+    m.speakerNames = { ...m.speakerNames, [speakerId]: v.value };
+    if (m.summary) m.summaryStale = true; // FR-39: có tóm tắt thì đánh dấu cũ
+    await rm(cacheFile(deps.store, meetingId), { force: true }); // FR-42
+  });
   if (!meeting) return { ok: false, message: 'Không tìm thấy cuộc họp.' };
-
-  meeting.speakerNames = { ...meeting.speakerNames, [speakerId]: v.value };
-  if (meeting.summary) meeting.summaryStale = true; // FR-39: có tóm tắt thì đánh dấu cũ
-  await deps.store.writeMeeting(meeting);
-  await rm(cacheFile(deps.store, meetingId), { force: true }); // FR-42
   return { ok: true, meeting };
 }
 
@@ -298,9 +348,9 @@ export async function renameSpeaker(
 export async function renameMeeting(deps: RenameDeps, meetingId: string, rawTitle: string): Promise<RenameResult> {
   const v = validateMeetingTitle(rawTitle);
   if (!v.ok) return { ok: false, message: v.message };
-  const meeting = await deps.store.readMeeting(meetingId);
+  const meeting = await deps.store.updateMeeting(meetingId, (m) => {
+    m.title = v.value;
+  });
   if (!meeting) return { ok: false, message: 'Không tìm thấy cuộc họp.' };
-  meeting.title = v.value;
-  await deps.store.writeMeeting(meeting);
   return { ok: true, meeting };
 }
