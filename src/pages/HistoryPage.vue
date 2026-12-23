@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useI18n, goTo } from '../app-state.js';
+import { filterByTitle } from '../lib/search.js';
 import type { Meeting } from '../../electron/main/store.js';
 
 const { t } = useI18n();
 const meetings = ref<Meeting[]>([]);
+const query = ref('');
+const visible = computed(() => filterByTitle(meetings.value, query.value));
 
 async function load(): Promise<void> {
   meetings.value = await window.api.listMeetings();
@@ -25,9 +28,17 @@ async function remove(id: string): Promise<void> {
 <template>
   <div>
     <h2>{{ t('nav.history') }}</h2>
-    <p class="muted">{{ t('history.count', { n: meetings.length }) }}</p>
+    <input
+      v-model="query"
+      type="search"
+      class="history-search"
+      :aria-label="t('history.search')"
+      :placeholder="t('history.search')"
+    />
+    <p class="muted">{{ t('history.count', { n: visible.length }) }}</p>
     <p v-if="meetings.length === 0" class="muted">{{ t('history.empty') }}</p>
-    <div v-for="m in meetings" :key="m.id" class="segment row" style="justify-content: space-between">
+    <p v-else-if="visible.length === 0" class="muted">{{ t('history.noMatch') }}</p>
+    <div v-for="m in visible" :key="m.id" class="segment row" style="justify-content: space-between">
       <div>
         <div>{{ m.title }}</div>
         <div class="who">{{ t('status.' + m.status) }} · {{ fmtDuration(m.durationMs) }}</div>
