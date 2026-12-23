@@ -41,11 +41,18 @@ export interface Meeting {
   summary?: string | null;
   /** QĐ-05: đổi tên người nói đánh dấu tóm tắt cũ. */
   summaryStale?: boolean;
+  /** SRS-01: nhãn đã chuẩn hoá, không trùng (không phân biệt hoa thường). */
+  tags?: string[];
+  /** SRS-03 */
+  pinned?: boolean;
 }
 
 const WAV_HEADER_SIZE = 44;
 
 export class Store {
+  /** Đuôi hàng đợi của từng cuộc họp đang có thao tác. */
+  private readonly queues = new Map<string, Promise<void>>();
+
   constructor(private readonly rootDir: string) {}
 
   private meetingsRoot(): string {
@@ -74,6 +81,50 @@ export class Store {
     return join(this.meetingDir(id), 'segments.jsonl');
   }
 
+  // ── Hàng đợi theo cuộc họp (SRS-NFR-01) ─────────────────────────────────────
+
+  /** Chạy các thao tác trên cùng một cuộc họp LẦN LƯỢT. KHÔNG vào lại được, và
+   *  không được chờ mạng/LLM bên trong `task`. */
+  withMeetingLock<T>(id: string, task: () => Promise<T>): Promise<T> {
+    // Hạ chữ thường: hệ file macOS/Windows coi "A" và "a" là một thư mục.
+    const key = String(id).toLowerCase();
+    const run = (this.queues.get(key) ?? Promise.resolve()).then(task);
+    // Đuôi nuốt lỗi để một lần hỏng không làm kẹt các lần sau.
+    const tail: Promise<void> = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.queues.set(key, tail);
+    void tail.then(() => {
+      if (this.queues.get(key) === tail) this.queues.delete(key);
+    });
+    return run;
+  }
+
+  /**
+   * Đường DUY NHẤT để sửa một cuộc họp đã có: đọc bản mới nhất trên đĩa, để
+   * `change` sửa đúng trường của nó, rồi ghi. `change` trả `false` thì không ghi.
+   *
+   * Không đọc được thì trả null và không tạo gì. Riêng `fallback` (phiên đang
+   * ghi giữ bản trong bộ nhớ) được dùng khi file hỏng nhưng thư mục còn — thư
+   * mục mất nghĩa là cuộc họp đã bị xoá, không được làm sống lại.
+   */
+  updateMeeting(
+    id: string,
+    change: (m: Meeting) => boolean | void | Promise<boolean | void>,
+    fallback?: Meeting,
+  ): Promise<Meeting | null> {
+    return this.withMeetingLock(id, async () => {
+      let m = await readJsonOrNull<Meeting>(this.meetingFile(id));
+      if (!isRecord(m)) {
+        if (!fallback || !(await exists(this.meetingDir(id)))) return null;
+        m = { ...fallback };
+      }
+      if ((await change(m)) !== false) await writeJsonAtomic(this.meetingFile(id), m);
+      return sanitizeMeeting(m);
+    });
+  }
+
   // ── meeting.json ────────────────────────────────────────────────────────────
 
   async createMeeting(m: Meeting): Promise<void> {
@@ -89,11 +140,13 @@ export class Store {
 
   /** meeting.json thiếu hoặc hỏng → null (TC-ST-004). Không làm sập danh sách. */
   async readMeeting(id: string): Promise<Meeting | null> {
-    return readJsonOrNull<Meeting>(this.meetingFile(id));
+    const m = await readJsonOrNull<Meeting>(this.meetingFile(id));
+    return m && sanitizeMeeting(m);
   }
 
   async deleteMeeting(id: string): Promise<void> {
-    await rm(this.meetingDir(id), { recursive: true, force: true });
+    // Qua cùng hàng đợi: cập nhật đang chờ không tạo lại cuộc họp vừa xoá.
+    await this.withMeetingLock(id, () => rm(this.meetingDir(id), { recursive: true, force: true }));
   }
 
   /** Mọi cuộc họp, bỏ qua thư mục có meeting.json hỏng. */
@@ -108,7 +161,7 @@ export class Store {
     const out: Meeting[] = [];
     for (const id of entries) {
       const m = await readJsonOrNull<Meeting>(join(this.meetingsRoot(), id, 'meeting.json'));
-      if (m) out.push(m);
+      if (m) out.push(sanitizeMeeting(m));
     }
     return out;
   }
@@ -281,6 +334,32 @@ async function readJsonOrNull<T>(path: string): Promise<T | null> {
   } catch {
     // Thiếu file HOẶC JSON hỏng → null. Không throw, không sập danh sách.
     return null;
+  }
+}
+
+function isRecord<T>(v: T): v is NonNullable<T> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Bỏ `tags`/`pinned` sai kiểu khỏi bản TRẢ RA để nơi dùng không sập. Chỉ là
+ *  bản sao trong bộ nhớ — file trên đĩa giữ nguyên. */
+function sanitizeMeeting(m: Meeting): Meeting {
+  if (!isRecord(m)) return m;
+  const out = { ...m };
+  if (out.tags !== undefined) {
+    if (Array.isArray(out.tags)) out.tags = out.tags.filter((t) => typeof t === 'string');
+    else delete out.tags;
+  }
+  if (out.pinned !== undefined && typeof out.pinned !== 'boolean') delete out.pinned;
+  return out;
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch (err) {
+    return !isNotFound(err);
   }
 }
 

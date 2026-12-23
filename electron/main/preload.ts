@@ -8,6 +8,7 @@ import type { StartOutcome, SessionEvent } from './session.js';
 import type { AsrConfig } from './settings.js';
 import type { Meeting, Segment } from './store.js';
 import type { SetKeyResult, SetKeyPlaintextResult } from './secrets.js';
+import type { MeetingUpdateResult } from './meeting-meta.js';
 import type { SummarizeResult, RenameResult, SummaryPlan } from './summarizer.js';
 
 export interface SummaryProgress {
@@ -65,6 +66,13 @@ const api = {
   /** Đổi tên cuộc họp (FR-19). */
   renameMeeting: (meetingId: string, title: string): Promise<RenameResult> =>
     ipcRenderer.invoke(CH.meetingRename, meetingId, title),
+  // Nhãn và ghim (SRS-01, SRS-03). Lỗi là mã `reason`, giao diện tự dịch.
+  addTag: (meetingId: string, tag: string): Promise<MeetingUpdateResult> =>
+    ipcRenderer.invoke(CH.meetingAddTag, meetingId, tag),
+  removeTag: (meetingId: string, tag: string): Promise<MeetingUpdateResult> =>
+    ipcRenderer.invoke(CH.meetingRemoveTag, meetingId, tag),
+  setPinned: (meetingId: string, pinned: boolean): Promise<MeetingUpdateResult> =>
+    ipcRenderer.invoke(CH.meetingSetPinned, meetingId, pinned),
   onSummaryProgress: (cb: (p: SummaryProgress) => void): (() => void) => {
     const listener = (_e: IpcRendererEvent, p: SummaryProgress): void => cb(p);
     ipcRenderer.on(CH.summaryProgress, listener);

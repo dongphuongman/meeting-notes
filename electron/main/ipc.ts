@@ -4,12 +4,21 @@
 
 import { ipcMain, clipboard, type BrowserWindow } from 'electron';
 import { CH, LIMITS } from './ipc-contract.js';
-import { applyEvent, type Session, type SessionEvent } from './session.js';
+import { type Session, type SessionEvent } from './session.js';
 import type { Store } from './store.js';
 import type { Secrets } from './secrets.js';
 import type { Settings, LLMConfig, AsrConfig } from './settings.js';
 import { DEFAULT_LLM_ENDPOINT, DEFAULT_LLM_MODEL } from './llm.js';
-import { summarize, planSummary, renameSpeaker, renameMeeting, type LLMClient } from './summarizer.js';
+import {
+  summarize,
+  planSummary,
+  renameSpeaker,
+  renameMeeting,
+  beginSummary,
+  endSummary,
+  type LLMClient,
+} from './summarizer.js';
+import { addTag, removeTag, setPinned } from './meeting-meta.js';
 import { sweepUnfinished, recoverMeeting, discardMeeting } from './recovery.js';
 
 export interface IpcDeps {
@@ -82,6 +91,13 @@ export function registerIpc(deps: IpcDeps): void {
     renameMeeting({ store }, meetingId, title),
   );
 
+  // Nhãn và ghim (SRS-01, SRS-03). Kiểm tra đầu vào nằm trong meeting-meta.
+  ipcMain.handle(CH.meetingAddTag, (_e, meetingId: unknown, tag: unknown) => addTag(store, meetingId, tag));
+  ipcMain.handle(CH.meetingRemoveTag, (_e, meetingId: unknown, tag: unknown) => removeTag(store, meetingId, tag));
+  ipcMain.handle(CH.meetingSetPinned, (_e, meetingId: unknown, pinned: unknown) =>
+    setPinned(store, meetingId, pinned),
+  );
+
   // Ước lượng chi phí trước khi tóm tắt (FR-30): số lượt gọi + có cần xác nhận.
   ipcMain.handle(CH.summaryPlan, async (_e, meetingId: string) => {
     const segments = await store.readSegments(meetingId);
@@ -90,13 +106,8 @@ export function registerIpc(deps: IpcDeps): void {
 
   // Sinh tóm tắt (QĐ-03). status: stopped/done/error → summarizing → done/stopped.
   ipcMain.handle(CH.summaryGenerate, async (_e, meetingId: string, language: 'vi' | 'en') => {
-    const before = await store.readMeeting(meetingId);
+    const before = await beginSummary(store, meetingId);
     if (!before) return { ok: false, error: { kind: 'no_content', message: 'Không tìm thấy cuộc họp.' } };
-    const toSummarizing = applyEvent(before.status, 'summarize');
-    if (toSummarizing !== 'invalid') {
-      before.status = toSummarizing;
-      await store.writeMeeting(before);
-    }
 
     const key = await summarySecrets.getKey();
     const cfg = await settings.getLLM();
@@ -115,14 +126,7 @@ export function registerIpc(deps: IpcDeps): void {
     });
 
     // FR-34: lỗi thì lùi về stopped, không kẹt ở summarizing.
-    const after = await store.readMeeting(meetingId);
-    if (after) {
-      const next = applyEvent('summarizing', result.ok ? 'summary_done' : 'summary_fail');
-      if (next !== 'invalid') {
-        after.status = next;
-        await store.writeMeeting(after);
-      }
-    }
+    await endSummary(store, meetingId, result.ok);
     return result;
   });
 

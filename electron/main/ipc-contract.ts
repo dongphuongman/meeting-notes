@@ -1,7 +1,7 @@
 // Hợp đồng IPC dùng chung giữa main (ipc.ts) và preload (preload.ts). Một nguồn
 // duy nhất để hai phía không lệch kênh/kiểu — dự án đã nếm mùi "hai file cấu
 // hình, một cái bị che". KHÔNG import 'electron' ở đây để cả hai context nạp được.
-import { MEETING_TITLE_MAX, SPEAKER_NAME_MAX } from './validation.js';
+import { MEETING_TITLE_MAX, SPEAKER_NAME_MAX, TAG_MAX, TAGS_PER_MEETING_MAX } from './validation.js';
 
 export const CH = {
   recordingStart: 'recording:start',
@@ -25,6 +25,9 @@ export const CH = {
   summaryProgress: 'summary:progress', // main → renderer
   speakerRename: 'speaker:rename',
   meetingRename: 'meeting:rename',
+  meetingAddTag: 'meeting:addTag',
+  meetingRemoveTag: 'meeting:removeTag',
+  meetingSetPinned: 'meeting:setPinned',
   recoveryList: 'recovery:list',
   recoveryRecover: 'recovery:recover',
   recoveryDiscard: 'recovery:discard',
@@ -42,5 +45,12 @@ export const CH = {
 export interface Limits {
   meetingTitleMax: number;
   speakerNameMax: number;
+  tagMax: number;
+  tagsPerMeetingMax: number;
 }
-export const LIMITS: Limits = { meetingTitleMax: MEETING_TITLE_MAX, speakerNameMax: SPEAKER_NAME_MAX };
+export const LIMITS: Limits = {
+  meetingTitleMax: MEETING_TITLE_MAX,
+  speakerNameMax: SPEAKER_NAME_MAX,
+  tagMax: TAG_MAX,
+  tagsPerMeetingMax: TAGS_PER_MEETING_MAX,
+};
