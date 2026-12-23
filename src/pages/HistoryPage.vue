@@ -7,6 +7,12 @@ import type { Meeting } from '../../electron/main/store.js';
 const { t } = useI18n();
 const meetings = ref<Meeting[]>([]);
 const query = ref('');
+// Không dùng v-model: vModelText của Vue bỏ qua sự kiện input khi
+// e.target.composing = true (bộ gõ Telex/VNI chưa chốt chữ), nên danh sách
+// không lọc theo chữ đang hiện trong ô. Tự gán query để lọc ngay.
+function onInput(e: Event): void {
+  query.value = (e.target as HTMLInputElement).value;
+}
 const visible = computed(() => filterByTitle(meetings.value, query.value));
 
 async function load(): Promise<void> {
@@ -29,7 +35,8 @@ async function remove(id: string): Promise<void> {
   <div>
     <h2>{{ t('nav.history') }}</h2>
     <input
-      v-model="query"
+      :value="query"
+      @input="onInput"
       type="search"
       class="history-search"
       :aria-label="t('history.search')"

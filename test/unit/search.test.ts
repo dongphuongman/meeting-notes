@@ -51,4 +51,10 @@ describe('filterByTitle', () => {
     expect(out).not.toBe(input);
     expect(input).toEqual(copy);
   });
+  it('FR-15: mục thiếu title không gây lỗi, các mục khác vẫn lọc đúng', () => {
+    const list = [{ title: 'Họp giao ban' }, {} as { title: string }, { title: undefined as unknown as string }];
+    expect(() => filterByTitle(list, 'hop')).not.toThrow();
+    expect(filterByTitle(list, 'hop')).toEqual([list[0]]);
+    expect(filterByTitle(list, '')).toHaveLength(3);
+  });
 });

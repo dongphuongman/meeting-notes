@@ -13,12 +13,12 @@ export function normalizeForSearch(text: string): string {
 }
 
 /**
- * Lọc theo tiêu đề (FR-15). Dùng includes thay vì RegExp để ký tự đặc biệt
+ * Lọc theo tiêu đề (FR-15). Tiêu đề thiếu (meeting.json cũ/lỗi) coi như chuỗi rỗng. Dùng includes thay vì RegExp để ký tự đặc biệt
  * như ( . * không cần escape và không thể gây lỗi. filter trả mảng mới,
  * giữ thứ tự và không đụng đầu vào.
  */
 export function filterByTitle<T extends { title: string }>(items: readonly T[], query: string): T[] {
   const q = normalizeForSearch(query).trim();
   if (q === '') return [...items];
-  return items.filter((it) => normalizeForSearch(it.title).includes(q));
+  return items.filter((it) => normalizeForSearch(it.title ?? '').includes(q));
 }

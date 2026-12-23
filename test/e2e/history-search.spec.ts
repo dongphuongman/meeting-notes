@@ -96,3 +96,36 @@ test('TC-E2E-016: giao diện tiếng Anh có nhãn và thông báo tiếng Anh 
   await expect(h.win.getByText('No matching meetings')).toBeVisible();
   await expect(h.win.getByText('No meetings yet')).toHaveCount(0);
 });
+
+test('TC-E2E-017: đang soạn chữ (IME) chưa chốt vẫn lọc ngay, chữ không mất/nhân đôi (FR-15)', async () => {
+  await open();
+  await box().click();
+  const cdp = await h.win.context().newCDPSession(h.win);
+  // Giả lập bộ gõ qua CDP: ô nhận sự kiện input với composing=true.
+  await cdp.send('Input.imeSetComposition', { text: 'd', selectionStart: 1, selectionEnd: 1 });
+  await cdp.send('Input.imeSetComposition', { text: 'dat', selectionStart: 3, selectionEnd: 3 });
+  await expect(h.win.locator('.segment')).toHaveCount(1);
+  await expect(h.win.locator('.segment')).toContainText('Đặt lịch');
+  await expect(h.win.getByText('1 cuộc họp')).toBeVisible();
+  await expect(box()).toHaveValue('dat'); // không mất, không thành "datdat"
+  // Đổi chữ đang soạn: danh sách vẽ lại nhưng chữ vẫn nguyên.
+  await cdp.send('Input.imeSetComposition', { text: 'hop', selectionStart: 3, selectionEnd: 3 });
+  await expect(h.win.locator('.segment')).toHaveCount(1);
+  await expect(h.win.locator('.segment')).toContainText('Họp giao ban');
+  await expect(box()).toHaveValue('hop');
+  // Chốt chữ: "họp" vẫn ra "Họp giao ban".
+  await cdp.send('Input.insertText', { text: 'họp' });
+  await expect(box()).toHaveValue('họp');
+  await expect(h.win.locator('.segment')).toHaveCount(1);
+  await expect(h.win.locator('.segment')).toContainText('Họp giao ban');
+  await expect(h.win.getByText('1 cuộc họp')).toBeVisible();
+});
+
+test('TC-E2E-017b: nút xoá chữ của ô search vẫn hoạt động (FR-15)', async () => {
+  await open();
+  await box().fill('zzz');
+  await expect(h.win.locator('.segment')).toHaveCount(0);
+  await box().press('Escape');
+  await expect(box()).toHaveValue('');
+  await expect(h.win.locator('.segment')).toHaveCount(3);
+});
